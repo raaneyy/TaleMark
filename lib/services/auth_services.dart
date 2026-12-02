@@ -11,6 +11,7 @@ class AuthService {
   // Untuk Android Emulator biasanya: http://10.0.2.2:8000/api
   // Untuk HP fisik / jaringan Wi-Fi lokal: http://192.168.1.6:8000/api atau http://10.177.231.149:8000/api
   static const String baseUrl = 'http://10.95.233.149:8000/api';
+  //static const String baseUrl = 'http://127.0.0.1:8000/api';
 
   static const FlutterSecureStorage _storage = FlutterSecureStorage();
 
@@ -194,6 +195,41 @@ class AuthService {
   static Future<bool> isLoggedIn() async {
     final token = await getToken();
     return token != null && token.isNotEmpty;
+  }
+
+  /// Mengambil statistik baca pengguna dari backend
+  static Future<Map<String, dynamic>?> getReadingStatistics() async {
+    try {
+      final token = await getToken();
+      if (token == null || token.isEmpty) {
+        return null;
+      }
+
+      final response = await http
+          .get(
+            Uri.parse('$baseUrl/reading-statistics'),
+            headers: {
+              'Accept': 'application/json',
+              'Authorization': 'Bearer $token',
+            },
+          )
+          .timeout(const Duration(seconds: 10));
+
+      if (response.statusCode != 200) {
+        return null;
+      }
+
+      final decoded = jsonDecode(response.body);
+      if (decoded is Map<String, dynamic>) {
+        return decoded;
+      }
+      if (decoded is Map) {
+        return Map<String, dynamic>.from(decoded);
+      }
+      return null;
+    } catch (_) {
+      return null;
+    }
   }
 
   /// Logout dan hapus token dari storage lokal, Google session, & server

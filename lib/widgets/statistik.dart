@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../services/auth_services.dart';
 import 'talemark_header.dart';
 
 // ─────────────────────── Konstanta desain ───────────────────────
@@ -85,6 +86,151 @@ const _genres = [
   _Genre('Lainnya / Esai Kritik', 10, 4, Color(0xFFC4C6C4)),
 ];
 
+// ─────────────────────── Model Statistik ───────────────────────
+class ReadingStats {
+  final int? weeklyCompletedBooks;
+  final int? weeklyTotalPagesRead;
+  final int? weeklyBookReviews;
+  final int? weeklyTargetBooks;
+
+  final int? monthlyCompletedBooks;
+  final int? monthlyTotalPagesRead;
+  final int? monthlyBookReviews;
+  final int? monthlyTargetBooks;
+
+  final int? totalCompletedBooks;
+  final int? totalPagesRead;
+  final int? totalBookReviews;
+  final int? totalTargetBooks;
+
+  final List<(String, String)> streakDays;
+  final int? streakCount;
+
+  const ReadingStats({
+    this.weeklyCompletedBooks,
+    this.weeklyTotalPagesRead,
+    this.weeklyBookReviews,
+    this.weeklyTargetBooks,
+    this.monthlyCompletedBooks,
+    this.monthlyTotalPagesRead,
+    this.monthlyBookReviews,
+    this.monthlyTargetBooks,
+    this.totalCompletedBooks,
+    this.totalPagesRead,
+    this.totalBookReviews,
+    this.totalTargetBooks,
+    this.streakDays = const [],
+    this.streakCount,
+  });
+
+  factory ReadingStats.fromJson(Map<String, dynamic> json) {
+    final rawData = json['data']; // TODO cek field dengan response asli
+    final data = rawData is Map ? rawData : json;
+
+    final rawWeekly = data['weekly']; // TODO cek field dengan response asli
+    final weekly = rawWeekly is Map ? rawWeekly : const <String, dynamic>{};
+
+    final rawMonthly = data['monthly']; // TODO cek field dengan response asli
+    final monthly =
+        rawMonthly is Map ? rawMonthly : const <String, dynamic>{};
+
+    final rawTotal = data['total']; // TODO cek field dengan response asli
+    final total = rawTotal is Map ? rawTotal : const <String, dynamic>{};
+
+    final rawStreak = data['streak']; // TODO cek field dengan response asli
+    final streak = rawStreak is Map ? rawStreak : const <String, dynamic>{};
+
+    final rawDays = streak['days_this_week']; // TODO cek field dengan response asli
+    final parsedDays = <(String, String)>[];
+    if (rawDays is List) {
+      const dayInitials = ['S', 'S', 'R', 'K', 'J', 'S', 'M'];
+      for (final item in rawDays) {
+        if (item is Map) {
+          // TODO cek field dengan response asli
+          final label = (item['day'] ?? item['label'] ?? '').toString();
+          final value = (item['date'] ?? item['number'] ?? '').toString();
+          if (label.isNotEmpty || value.isNotEmpty) {
+            parsedDays.add((label.isEmpty ? '-' : label, value));
+          }
+        } else if (item != null) {
+          final text = item.toString().trim();
+          if (text.isEmpty) continue;
+          final parsedDate = DateTime.tryParse(text);
+          if (parsedDate != null) {
+            parsedDays.add((
+              dayInitials[parsedDate.weekday - 1],
+              parsedDate.day.toString(),
+            ));
+          } else {
+            final label = text.length > 1
+                ? text.substring(0, 1).toUpperCase()
+                : text;
+            parsedDays.add((label, text));
+          }
+        }
+      }
+    }
+
+    final streakCount = (streak['count'] as num?)?.toInt() ?? // TODO cek field dengan response asli
+        (parsedDays.isNotEmpty ? parsedDays.length : null);
+
+    return ReadingStats(
+      weeklyCompletedBooks: (weekly['completed_books'] as num?)?.toInt(), // TODO cek field dengan response asli
+      weeklyTotalPagesRead: (weekly['total_pages_read'] as num?)?.toInt(), // TODO cek field dengan response asli
+      weeklyBookReviews: (weekly['book_reviews'] as num?)?.toInt(), // TODO cek field dengan response asli
+      weeklyTargetBooks: (weekly['target_books'] as num?)?.toInt(), // TODO cek field dengan response asli
+      monthlyCompletedBooks: (monthly['completed_books'] as num?)?.toInt(), // TODO cek field dengan response asli
+      monthlyTotalPagesRead: (monthly['total_pages_read'] as num?)?.toInt(), // TODO cek field dengan response asli
+      monthlyBookReviews: (monthly['book_reviews'] as num?)?.toInt(), // TODO cek field dengan response asli
+      monthlyTargetBooks: (monthly['target_books'] as num?)?.toInt(), // TODO cek field dengan response asli
+      totalCompletedBooks: (total['completed_books'] as num?)?.toInt(), // TODO cek field dengan response asli
+      totalPagesRead: (total['total_pages_read'] as num?)?.toInt(), // TODO cek field dengan response asli
+      totalBookReviews: (total['book_reviews'] as num?)?.toInt(), // TODO cek field dengan response asli
+      totalTargetBooks: (total['target_books'] as num?)?.toInt(), // TODO cek field dengan response asli
+      streakDays: parsedDays,
+      streakCount: streakCount,
+    );
+  }
+
+  ({
+    int? completedBooks,
+    int? totalPagesRead,
+    int? bookReviews,
+    int? targetBooks,
+  }) periodForFilter(int filterIndex) {
+    switch (filterIndex) {
+      case 0:
+        return (
+          completedBooks: weeklyCompletedBooks,
+          totalPagesRead: weeklyTotalPagesRead,
+          bookReviews: weeklyBookReviews,
+          targetBooks: weeklyTargetBooks,
+        );
+      case 1:
+        return (
+          completedBooks: monthlyCompletedBooks,
+          totalPagesRead: monthlyTotalPagesRead,
+          bookReviews: monthlyBookReviews,
+          targetBooks: monthlyTargetBooks,
+        );
+      case 3:
+        return (
+          completedBooks: totalCompletedBooks,
+          totalPagesRead: totalPagesRead,
+          bookReviews: totalBookReviews,
+          targetBooks: totalTargetBooks,
+        );
+      default:
+        return (
+          completedBooks: null,
+          totalPagesRead: null,
+          bookReviews: null,
+          targetBooks: null,
+        );
+    }
+  }
+}
+
 // ─────────────────────── Stats Screen ───────────────────────
 class StatsScreen extends StatefulWidget {
   /// Tampilkan bottom navigation bar bawaan layar ini.
@@ -102,6 +248,21 @@ class StatsScreen extends StatefulWidget {
 
 class _StatsScreenState extends State<StatsScreen> {
   int _filter = 0;
+  ReadingStats? _stats;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadStats();
+  }
+
+  Future<void> _loadStats() async {
+    final json = await AuthService.getReadingStatistics();
+    if (!mounted || json == null) return;
+    setState(() {
+      _stats = ReadingStats.fromJson(json);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -135,14 +296,20 @@ class _StatsScreenState extends State<StatsScreen> {
               onChanged: (i) => setState(() => _filter = i),
             ),
             const SizedBox(height: 22),
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16),
-              child: _StreakCard(),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: _StreakCard(
+                streakCount: _stats?.streakCount,
+                streakDays: _stats?.streakDays,
+              ),
             ),
             const SizedBox(height: 14),
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16),
-              child: _SummaryGrid(),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: _SummaryGrid(
+                stats: _stats,
+                filterIndex: _filter,
+              ),
             ),
             const SizedBox(height: 22),
             const Padding(
@@ -213,10 +380,18 @@ class _FilterChips extends StatelessWidget {
 
 // ─────────────────────── Streak card ───────────────────────
 class _StreakCard extends StatelessWidget {
-  const _StreakCard();
+  final int? streakCount;
+  final List<(String, String)>? streakDays;
+
+  const _StreakCard({this.streakCount, this.streakDays});
 
   @override
   Widget build(BuildContext context) {
+    final days = (streakDays != null && streakDays!.isNotEmpty)
+        ? streakDays!
+        : _streakDays;
+    final count = streakCount ?? days.length;
+
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
@@ -224,13 +399,17 @@ class _StreakCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             children: [
-              Icon(Icons.local_fire_department_rounded, size: 18, color: _kInk),
-              SizedBox(width: 2),
+              const Icon(
+                Icons.local_fire_department_rounded,
+                size: 18,
+                color: _kInk,
+              ),
+              const SizedBox(width: 2),
               Text(
-                '7 DAYS STREAK IN THIS WEEK',
-                style: TextStyle(
+                '$count DAYS STREAK IN THIS WEEK',
+                style: const TextStyle(
                   fontFamily: _kSans,
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
@@ -243,7 +422,7 @@ class _StreakCard extends StatelessWidget {
           const SizedBox(height: 10),
           Row(
             children: [
-              for (final d in _streakDays)
+              for (final d in days)
                 Expanded(
                   child: Column(
                     children: [
@@ -287,12 +466,53 @@ class _StreakCard extends StatelessWidget {
 }
 
 // ─────────────────────── Summary grid ───────────────────────
+String _formatThousands(int value) {
+  final isNegative = value < 0;
+  final str = value.abs().toString();
+  final buf = StringBuffer();
+  if (isNegative) buf.write('-');
+  for (int i = 0; i < str.length; i++) {
+    final remaining = str.length - i;
+    if (i > 0 && remaining % 3 == 0) buf.write('.');
+    buf.write(str[i]);
+  }
+  return buf.toString();
+}
+
 class _SummaryGrid extends StatelessWidget {
-  const _SummaryGrid();
+  final ReadingStats? stats;
+  final int filterIndex;
+
+  const _SummaryGrid({this.stats, this.filterIndex = 0});
 
   @override
   Widget build(BuildContext context) {
-    return const Row(
+    final period = stats?.periodForFilter(filterIndex);
+    final completedBooks = period?.completedBooks;
+    final totalPagesRead = period?.totalPagesRead;
+    final bookReviews = period?.bookReviews;
+    final targetBooks = period?.targetBooks;
+
+    final reviewsText = bookReviews != null ? '$bookReviews Books' : '10 Books';
+    final pagesText = totalPagesRead != null
+        ? _formatThousands(totalPagesRead)
+        : '9.840';
+    final String avgPagesText;
+    if (totalPagesRead == null || completedBooks == null) {
+      avgPagesText = '~317 hal/buku';
+    } else if (completedBooks > 0) {
+      avgPagesText = '~${(totalPagesRead / completedBooks).round()} hal/buku';
+    } else {
+      avgPagesText = '0 hal/buku';
+    }
+    final completedText =
+        completedBooks != null ? '$completedBooks Buku' : '20 Buku';
+    final progressValue =
+        (completedBooks != null && targetBooks != null && targetBooks > 0)
+            ? (completedBooks / targetBooks).clamp(0.0, 1.0)
+            : 0.83;
+
+    return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(
@@ -303,8 +523,8 @@ class _SummaryGrid extends StatelessWidget {
                 icon: Icons.menu_book_outlined,
                 minHeight: 112,
                 child: Text(
-                  '10 Books',
-                  style: TextStyle(
+                  reviewsText,
+                  style: const TextStyle(
                     fontFamily: _kSerif,
                     fontSize: 22,
                     fontWeight: FontWeight.w500,
@@ -312,7 +532,7 @@ class _SummaryGrid extends StatelessWidget {
                   ),
                 ),
               ),
-              SizedBox(height: 12),
+              const SizedBox(height: 12),
               _MetricCard(
                 label: 'HALAMAN',
                 icon: Icons.menu_book_outlined,
@@ -322,21 +542,21 @@ class _SummaryGrid extends StatelessWidget {
                   textBaseline: TextBaseline.alphabetic,
                   children: [
                     Text(
-                      '9.840',
-                      style: TextStyle(
+                      pagesText,
+                      style: const TextStyle(
                         fontFamily: _kSerif,
                         fontSize: 24,
                         fontWeight: FontWeight.w500,
                         color: _kInk,
                       ),
                     ),
-                    SizedBox(width: 6),
+                    const SizedBox(width: 6),
                     Flexible(
                       child: Text(
-                        '~317 hal/buku',
+                        avgPagesText,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
+                        style: const TextStyle(
                           fontFamily: _kSerif,
                           fontSize: 11,
                           color: _kBody,
@@ -349,7 +569,7 @@ class _SummaryGrid extends StatelessWidget {
             ],
           ),
         ),
-        SizedBox(width: 12),
+        const SizedBox(width: 12),
         Expanded(
           child: _MetricCard(
             label: 'BUKU TUNTAS',
@@ -358,16 +578,16 @@ class _SummaryGrid extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '20 Buku',
-                  style: TextStyle(
+                  completedText,
+                  style: const TextStyle(
                     fontFamily: _kSerif,
                     fontSize: 22,
                     fontWeight: FontWeight.w500,
                     color: _kInk,
                   ),
                 ),
-                SizedBox(height: 14),
-                _ProgressBar(value: 0.83),
+                const SizedBox(height: 14),
+                _ProgressBar(value: progressValue),
               ],
             ),
           ),
