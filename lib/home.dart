@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'book_search_screen.dart';
 import 'scan_book_page.dart';
 import 'timer_screen.dart';
 import 'tambah_buku_screen.dart';
@@ -170,16 +169,6 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  void _searchBooks(String query) {
-    final searchQuery = query.trim();
-    if (searchQuery.isEmpty) return;
-    FocusScope.of(context).unfocus();
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => BookSearchScreen(query: searchQuery)),
-    );
-  }
-
   void _onAddBook() {
     _closeMenu();
     Navigator.push(
@@ -273,7 +262,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   padding: const EdgeInsets.only(bottom: 90),
                   children: [
                     const TaleMarkHeader(),
-                    _SearchBar(onScan: _openScanner, onSearch: _searchBooks),
+                    _SearchBar(onScan: _openScanner),
                     const SizedBox(height: 10),
                     _buildChips(),
                     const SizedBox(height: 14),
@@ -461,24 +450,9 @@ typedef _Header = TaleMarkHeader;
 void _showHomeNotifications(BuildContext context) =>
     showTaleMarkNotifications(context);
 
-class _SearchBar extends StatefulWidget {
+class _SearchBar extends StatelessWidget {
   final VoidCallback? onScan;
-  final ValueChanged<String>? onSearch;
-
-  const _SearchBar({this.onScan, this.onSearch});
-
-  @override
-  State<_SearchBar> createState() => _SearchBarState();
-}
-
-class _SearchBarState extends State<_SearchBar> {
-  final _controller = TextEditingController();
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
+  const _SearchBar({this.onScan});
 
   @override
   Widget build(BuildContext context) {
@@ -499,18 +473,13 @@ class _SearchBarState extends State<_SearchBar> {
         ),
         child: Row(
           children: [
-            IconButton(
-              tooltip: 'Cari buku',
-              onPressed: () => widget.onSearch?.call(_controller.text),
-              icon: const Icon(Icons.search, color: kMuted, size: 20),
-            ),
-            Expanded(
+            const SizedBox(width: 10),
+            const Icon(Icons.search, color: kMuted, size: 20),
+            const SizedBox(width: 8),
+            const Expanded(
               child: TextField(
-                controller: _controller,
-                textInputAction: TextInputAction.search,
-                onSubmitted: widget.onSearch,
-                style: const TextStyle(fontSize: 13),
-                decoration: const InputDecoration(
+                style: TextStyle(fontSize: 13),
+                decoration: InputDecoration(
                   hintText: 'Search books, authors, ISBN, genres…',
                   hintStyle: TextStyle(color: kMuted, fontSize: 13),
                   filled: false,
@@ -535,7 +504,7 @@ class _SearchBarState extends State<_SearchBar> {
                 padding: EdgeInsets.zero,
                 tooltip: 'Scan Barcode',
                 onPressed:
-                    widget.onScan ??
+                    onScan ??
                     () => Navigator.push(
                       context,
                       MaterialPageRoute(builder: (_) => const ScanBookPage()),
