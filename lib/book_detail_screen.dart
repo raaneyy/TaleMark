@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'library_screen.dart';
+import 'services/book_service.dart';
 import 'widgets/add_quote_dialog.dart';
 
 // ─────────────────────── Konstanta desain ───────────────────────
@@ -39,7 +40,8 @@ void main() {
           totalPages: 320,
           currentPage: 77,
           rating: 4.6,
-          description: 'Novel tentang persahabatan, harapan, dan kenangan masa lalu. Lail berusaha mengatasi trauma masa lalu dan kerinduan mendalam pada sahabatnya, Esok. Di tengah dunia yang terus berubah, ia belajar menerima apa yang telah hilang.',
+          description:
+              'Novel tentang persahabatan, harapan, dan kenangan masa lalu. Lail berusaha mengatasi trauma masa lalu dan kerinduan mendalam pada sahabatnya, Esok. Di tengah dunia yang terus berubah, ia belajar menerima apa yang telah hilang.',
           quotes: const [
             BookQuote(
               label: 'ENDING',
@@ -67,23 +69,28 @@ BoxDecoration _cardDecoration() => BoxDecoration(
 // ─────────────────────── Book Detail Screen ───────────────────────
 class BookDetailScreen extends StatefulWidget {
   final BookModel book;
+  final ValueChanged<bool>? onFavoriteChanged;
 
-  const BookDetailScreen({super.key, required this.book});
+  const BookDetailScreen({
+    super.key,
+    required this.book,
+    this.onFavoriteChanged,
+  });
 
   @override
   State<BookDetailScreen> createState() => _BookDetailScreenState();
 }
 
 class _BookDetailScreenState extends State<BookDetailScreen> {
-  /// Asumsi kecepatan baca, dipakai untuk estimasi waktu.
-  static const double _minutesPerPage = 0.5;
-
   late int _status; // 0 = Want to Read, 1 = Reading, 2 = Finished
   late int _currentPage;
   late final TextEditingController _pageCtrl;
   late final List<BookQuote> _quotes;
   bool _expanded = false;
   int _myScore = 0;
+
+  late bool _isFavorite;
+  bool _isTogglingFavorite = false;
 
   BookModel get book => widget.book;
 
@@ -95,6 +102,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
     _currentPage = book.currentPage.clamp(0, book.totalPages).toInt();
     _pageCtrl = TextEditingController(text: '$_currentPage');
     _quotes = List<BookQuote>.of(book.quotes);
+    _isFavorite = book.isFavorite;
   }
 
   @override
@@ -116,6 +124,38 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
     (m) => ',',
   );
 
+  // ── Aksi Favorit (F010) ──
+  Future<void> _toggleFavorite() async {
+    if (_isTogglingFavorite) return;
+
+    if (book.idBuku == null) {
+      setState(() => _isFavorite = !_isFavorite);
+      widget.onFavoriteChanged?.call(_isFavorite);
+      _snack(
+        _isFavorite
+            ? 'Ditandai sebagai favorit (mode pratinjau)'
+            : 'Dihapus dari favorit (mode pratinjau)',
+      );
+      return;
+    }
+
+    setState(() => _isTogglingFavorite = true);
+
+    final res = await BookService.toggleFavorite(book.idBuku!);
+    if (!mounted) return;
+
+    setState(() => _isTogglingFavorite = false);
+
+    if (res['success'] == true) {
+      final newState = res['is_favorite'] == true;
+      setState(() => _isFavorite = newState);
+      widget.onFavoriteChanged?.call(newState);
+      _snack(res['message']?.toString() ?? 'Status favorit diperbarui.');
+    } else {
+      _snack(res['message']?.toString() ?? 'Gagal memperbarui favorit.');
+    }
+  }
+
   // ── Aksi ──
   void _saveProgress() {
     final v = int.tryParse(_pageCtrl.text.trim());
@@ -136,7 +176,8 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
     final text = await showAddQuoteDialog(context);
     if (text == null || text.trim().isEmpty || !mounted) return;
     setState(
-      () => _quotes.add(BookQuote(label: 'PAGE $_currentPage', text: text.trim())),
+      () =>
+          _quotes.add(BookQuote(label: 'PAGE $_currentPage', text: text.trim())),
     );
   }
 
@@ -185,45 +226,70 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
     );
   }
 
-  // ── Tombol kembali ──
+  // ── Tombol kembali & tombol favorit ──
   Widget _buildTopBar() {
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: IconButton(
-        onPressed: () => Navigator.of(context).maybePop(),
-        icon: const Icon(Icons.arrow_back_rounded, color: _kInk, size: 22),
-      ),
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        IconButton(
+          onPressed: () => Navigator.of(context).maybePop(),
+          icon: const Icon(Icons.arrow_back_rounded, color: _kInk, size: 22),
+        ),
+        GestureDetector(
+          onTap: _isTogglingFavorite ? null : _toggleFavorite,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: _isFavorite ? _kInk : _kTrack,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (_isTogglingFavorite)
+                  SizedBox(
+                    width: 14,
+                    height: 14,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: _isFavorite ? Colors.white : _kInk,
+                    ),
+                  )
+                else
+                  Icon(
+                    _isFavorite
+                        ? Icons.star_rounded
+                        : Icons.star_border_rounded,
+                    size: 17,
+                    color: _isFavorite ? Colors.amber : _kInk,
+                  ),
+                const SizedBox(width: 6),
+                Text(
+                  _isFavorite ? 'Favorited' : 'Favorite',
+                  style: TextStyle(
+                    fontFamily: _kSans,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: _isFavorite ? Colors.white : _kInk,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 
   // ── Cover ──
   Widget _buildCover() {
-    final fallback = DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [book.coverTopColor, book.coverBottomColor],
-        ),
-      ),
-      child: Center(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: Text(
-            book.title.toUpperCase(),
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 20,
-              fontWeight: FontWeight.w900,
-              letterSpacing: 1.5,
-              height: 1.1,
-            ),
-          ),
-        ),
-      ),
+        final Widget coverWidget = BookCoverWidget(
+      book: book,
+      radius: 6,
+      titleSize: 20,
+      compact: true,
     );
-
     return Center(
       child: Container(
         width: 150,
@@ -242,15 +308,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
           borderRadius: BorderRadius.circular(6),
           child: Stack(
             children: [
-              Positioned.fill(
-                child: book.coverAsset == null
-                    ? fallback
-                    : Image.asset(
-                        book.coverAsset!,
-                        fit: BoxFit.cover,
-                        errorBuilder: (ctx, err, stack) => fallback,
-                      ),
-              ),
+              Positioned.fill(child: coverWidget),
               Positioned(
                 left: 8,
                 bottom: 8,
@@ -590,7 +648,6 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
             ),
           ),
           const SizedBox(height: 12),
-          // Tombol full-width; ikon + teks otomatis di tengah.
           SizedBox(
             width: double.infinity,
             height: 46,
