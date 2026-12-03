@@ -1,5 +1,5 @@
 import 'dart:ui';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Menampilkan popup dialog untuk menambah kutipan (quote) baru dengan desain konsisten TaleMark.
 Future<String?> showAddQuoteDialog(

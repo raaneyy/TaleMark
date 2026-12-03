@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -8,17 +9,17 @@ import 'package:google_sign_in/google_sign_in.dart';
 
 class AuthService {
   // Ganti IP ini sesuai alamat IP host server backend Anda
-  // Untuk Android Emulator biasanya: http://10.0.2.2:8000/api
-  // Untuk HP fisik / jaringan Wi-Fi lokal: http://192.168.1.6:8000/api atau http://10.177.231.149:8000/api
-  static const String baseUrl = 'http://10.95.233.149:8000/api';
+  //static const String baseUrl = 'http://10.0.2.2:8000/api';
+  //static const String baseUrl = 'http://192.168.1.6:8000/api'; atau http://10.177.231.149:8000/api
+  //static const String baseUrl = 'http://10.95.233.149:8000/api';
+  static const String baseUrl = 'http://127.0.0.1:8000/api';
 
   static const FlutterSecureStorage _storage = FlutterSecureStorage();
 
   // Konfigurasi GoogleSignIn dengan Web Client ID
   static final GoogleSignIn _googleSignIn = GoogleSignIn(
     scopes: ['email', 'profile'],
-    serverClientId:
-        '253061762828-4gglpg4evvkqgdcdefh0q1igtdj6u59l.apps.googleusercontent.com',
+    serverClientId: '253061762828-4gglpg4evvkqgdcdefh0q1igtdj6u59l.apps.googleusercontent.com',
   );
 
   /// Registrasi akun baru ke backend
@@ -32,11 +33,7 @@ class AuthService {
           .post(
             Uri.parse('$baseUrl/register'),
             headers: {'Accept': 'application/json'},
-            body: {
-              'name': name,
-              'email': email,
-              'password': password,
-            },
+            body: {'name': name, 'email': email, 'password': password},
           )
           .timeout(const Duration(seconds: 15));
 
@@ -46,9 +43,13 @@ class AuthService {
         'Tidak dapat terhubung ke server ($baseUrl). Pastikan backend aktif dan URL IP sesuai.',
       );
     } on http.ClientException {
-      throw Exception('Gagal menghubungi server. Periksa koneksi jaringan Anda.');
+      throw Exception(
+        'Gagal menghubungi server. Periksa koneksi jaringan Anda.',
+      );
     } on TimeoutException {
-      throw Exception('Koneksi ke server waktu habis (timeout). Silakan coba lagi.');
+      throw Exception(
+        'Koneksi ke server waktu habis (timeout). Silakan coba lagi.',
+      );
     }
   }
 
@@ -62,10 +63,7 @@ class AuthService {
           .post(
             Uri.parse('$baseUrl/login'),
             headers: {'Accept': 'application/json'},
-            body: {
-              'email': email,
-              'password': password,
-            },
+            body: {'email': email, 'password': password},
           )
           .timeout(const Duration(seconds: 15));
 
@@ -75,9 +73,13 @@ class AuthService {
         'Tidak dapat terhubung ke server ($baseUrl). Pastikan backend aktif dan URL IP sesuai.',
       );
     } on http.ClientException {
-      throw Exception('Gagal menghubungi server. Periksa koneksi jaringan Anda.');
+      throw Exception(
+        'Gagal menghubungi server. Periksa koneksi jaringan Anda.',
+      );
     } on TimeoutException {
-      throw Exception('Koneksi ke server waktu habis (timeout). Silakan coba lagi.');
+      throw Exception(
+        'Koneksi ke server waktu habis (timeout). Silakan coba lagi.',
+      );
     }
   }
 
@@ -119,9 +121,13 @@ class AuthService {
         'Tidak dapat terhubung ke server ($baseUrl). Pastikan server backend sedang aktif.',
       );
     } on http.ClientException {
-      throw Exception('Gagal menghubungi server. Periksa koneksi jaringan Anda.');
+      throw Exception(
+        'Gagal menghubungi server. Periksa koneksi jaringan Anda.',
+      );
     } on TimeoutException {
-      throw Exception('Koneksi ke server waktu habis (timeout). Silakan coba lagi.');
+      throw Exception(
+        'Koneksi ke server waktu habis (timeout). Silakan coba lagi.',
+      );
     }
   }
 
@@ -136,7 +142,9 @@ class AuthService {
           ? decoded
           : Map<String, dynamic>.from(decoded as Map);
     } catch (_) {
-      throw Exception('Format respon tidak valid dari server (${response.statusCode}).');
+      throw Exception(
+        'Format respon tidak valid dari server (${response.statusCode}).',
+      );
     }
 
     if (response.statusCode >= 200 && response.statusCode < 300) {
@@ -150,10 +158,16 @@ class AuthService {
       if (data['user'] != null && data['user'] is Map) {
         final user = data['user'] as Map;
         if (user['name'] != null) {
-          await _storage.write(key: 'user_name', value: user['name'].toString());
+          await _storage.write(
+            key: 'user_name',
+            value: user['name'].toString(),
+          );
         }
         if (user['email'] != null) {
-          await _storage.write(key: 'user_email', value: user['email'].toString());
+          await _storage.write(
+            key: 'user_email',
+            value: user['email'].toString(),
+          );
         }
       }
 
@@ -161,7 +175,8 @@ class AuthService {
     }
 
     final errors = data['errors'];
-    String message = data['message']?.toString() ?? 'Terjadi kesalahan pada server.';
+    String message =
+        data['message']?.toString() ?? 'Terjadi kesalahan pada server.';
 
     if (errors is Map && errors.isNotEmpty) {
       final firstError = errors.values.first;

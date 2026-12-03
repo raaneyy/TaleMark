@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'scan_book_page.dart';
 import 'timer_screen.dart';
@@ -715,7 +715,7 @@ class _CoverImage extends StatelessWidget {
       width: width,
       height: height,
       fit: BoxFit.cover,
-      errorBuilder: (_, __, ___) =>
+      errorBuilder: (_, _, _) =>
           _CoverPlaceholder(width: width, height: height),
     );
   }
