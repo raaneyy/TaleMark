@@ -224,4 +224,96 @@ class BookService {
       };
     }
   }
+    /// F015: Mengambil daftar ulasan sebuah buku
+  static Future<JsonMap> getReviews(int idBuku) async {
+    try {
+      final token = await AuthService.getToken();
+      final headers = <String, String>{'Accept': 'application/json'};
+      if (token != null && token.isNotEmpty) {
+        headers['Authorization'] = 'Bearer $token';
+      }
+
+      final response = await http
+          .get(Uri.parse('${AuthService.baseUrl}/books/$idBuku/reviews'),
+              headers: headers)
+          .timeout(const Duration(seconds: 10));
+
+      final body = jsonDecode(response.body) as JsonMap;
+
+      if (response.statusCode == 200 && body['success'] == true) {
+        final list = ((body['data'] as List<dynamic>?) ?? [])
+            .map((e) => JsonMap.from(e as Map))
+            .toList();
+        return {
+          'success': true,
+          'average_rating': body['average_rating'] ?? 0,
+          'my_review': body['my_review'],
+          'data': list,
+        };
+      }
+      return {'success': false, 'message': body['message'] ?? 'Gagal memuat ulasan.', 'data': <JsonMap>[]};
+    } catch (e) {
+      return {'success': false, 'message': 'Tidak dapat terhubung ke server: $e', 'data': <JsonMap>[]};
+    }
+  }
+
+  /// F015: Menyimpan ulasan (baru atau perbarui)
+  static Future<JsonMap> saveReview({
+    required int idBuku,
+    required int rating,
+    required String review,
+  }) async {
+    try {
+      final token = await AuthService.getToken();
+      if (token == null || token.isEmpty) {
+        return {'success': false, 'unauthorized': true, 'message': 'Silakan login terlebih dahulu untuk memberi ulasan.'};
+      }
+
+      final response = await http
+          .post(
+            Uri.parse('${AuthService.baseUrl}/books/$idBuku/reviews'),
+            headers: {
+              'Accept': 'application/json',
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer $token',
+            },
+            body: jsonEncode({'rating': rating, 'review': review}),
+          )
+          .timeout(const Duration(seconds: 10));
+
+      final body = jsonDecode(response.body) as JsonMap;
+
+      if ((response.statusCode == 200 || response.statusCode == 201) && body['success'] == true) {
+        return {'success': true, 'message': body['message'] ?? 'Ulasan tersimpan.'};
+      }
+      return {'success': false, 'message': body['message'] ?? 'Gagal menyimpan ulasan.'};
+    } catch (e) {
+      return {'success': false, 'message': 'Tidak dapat terhubung ke server: $e'};
+    }
+  }
+
+  /// F015: Menghapus ulasan milik sendiri
+  static Future<JsonMap> deleteReview(int idReview) async {
+    try {
+      final token = await AuthService.getToken();
+      if (token == null || token.isEmpty) {
+        return {'success': false, 'unauthorized': true, 'message': 'Silakan login terlebih dahulu.'};
+      }
+
+      final response = await http
+          .delete(
+            Uri.parse('${AuthService.baseUrl}/reviews/$idReview'),
+            headers: {'Accept': 'application/json', 'Authorization': 'Bearer $token'},
+          )
+          .timeout(const Duration(seconds: 10));
+
+      final body = jsonDecode(response.body) as JsonMap;
+      return {
+        'success': response.statusCode == 200 && body['success'] == true,
+        'message': body['message'] ?? 'Gagal menghapus ulasan.',
+      };
+    } catch (e) {
+      return {'success': false, 'message': 'Tidak dapat terhubung ke server: $e'};
+    }
+  }
 }

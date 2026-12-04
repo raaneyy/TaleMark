@@ -92,6 +92,11 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
   late bool _isFavorite;
   bool _isTogglingFavorite = false;
 
+  final TextEditingController _reviewCtrl = TextEditingController();
+  bool _isSavingReview = false;
+  int? _myReviewId; // id ulasan milikku (null = belum pernah mengulas)
+  List<Map<String, dynamic>> _reviews = [];
+  
   BookModel get book => widget.book;
 
   @override
@@ -103,11 +108,13 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
     _pageCtrl = TextEditingController(text: '$_currentPage');
     _quotes = List<BookQuote>.of(book.quotes);
     _isFavorite = book.isFavorite;
+    _loadReviews();
   }
 
   @override
   void dispose() {
     _pageCtrl.dispose();
+    _reviewCtrl.dispose();
     super.dispose();
   }
 
@@ -153,6 +160,67 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
       _snack(res['message']?.toString() ?? 'Status favorit diperbarui.');
     } else {
       _snack(res['message']?.toString() ?? 'Gagal memperbarui favorit.');
+    }
+  }
+
+  // ── Ulasan & Penilaian (F015) ──
+  Future<void> _loadReviews() async {
+    if (book.idBuku == null) return;
+    final res = await BookService.getReviews(book.idBuku!);
+    if (!mounted || res['success'] != true) return;
+
+    final mine = res['my_review'];
+    setState(() {
+      _reviews = List<Map<String, dynamic>>.from(res['data'] as List);
+      if (mine != null) {
+        _myReviewId = mine['id_review'] as int;
+        _myScore = mine['rating'] as int;
+        _reviewCtrl.text = (mine['review'] ?? '').toString();
+      } else {
+        _myReviewId = null;
+      }
+    });
+  }
+
+  Future<void> _submitReview() async {
+    if (_isSavingReview) return;
+    if (_myScore == 0) {
+      _snack('Pilih rating bintang dulu ya.');
+      return;
+    }
+    if (book.idBuku == null) {
+      _snack('Mode pratinjau: ulasan tidak disimpan.');
+      return;
+    }
+
+    setState(() => _isSavingReview = true);
+    final res = await BookService.saveReview(
+      idBuku: book.idBuku!,
+      rating: _myScore,
+      review: _reviewCtrl.text.trim(),
+    );
+    if (!mounted) return;
+    setState(() => _isSavingReview = false);
+
+    _snack(res['message']?.toString() ?? 'Selesai.');
+    if (res['success'] == true) {
+      FocusScope.of(context).unfocus();
+      _loadReviews(); // muat ulang daftar ulasan
+    }
+  }
+
+  Future<void> _deleteReview() async {
+    if (_myReviewId == null) return;
+    final res = await BookService.deleteReview(_myReviewId!);
+    if (!mounted) return;
+
+    _snack(res['message']?.toString() ?? 'Selesai.');
+    if (res['success'] == true) {
+      setState(() {
+        _myScore = 0;
+        _reviewCtrl.clear();
+      });
+      _loadReviews();
     }
   }
 
@@ -212,9 +280,9 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                 _buildProgressCard(),
               ],
               const SizedBox(height: 16),
-              _buildOverview(),
-              const SizedBox(height: 16),
               _buildVerdict(),
+              const SizedBox(height: 16),
+              _buildReviewList(),
               const SizedBox(height: 24),
               _buildMarginaliaHeader(),
               const SizedBox(height: 10),
@@ -808,6 +876,109 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
               ],
             ),
           ),
+          
+          // ===== TAMBAHAN F015 =====
+          const SizedBox(height: 12),
+          TextField(
+            controller: _reviewCtrl,
+            maxLines: 4,
+            maxLength: 2000,
+            decoration: InputDecoration(
+              hintText: 'Tulis ulasanmu (opsional)...',
+              filled: true,
+              fillColor: _kInset,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide.none,
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton(
+              onPressed: _isSavingReview ? null : _submitReview,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: _kInk,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              child: Text(
+                _isSavingReview
+                    ? 'Menyimpan...'
+                    : (_myReviewId == null ? 'Kirim Ulasan' : 'Perbarui Ulasan'),
+              ),
+            ),
+          ),
+          if (_myReviewId != null)
+            Center(
+              child: TextButton(
+                onPressed: _deleteReview,
+                child: const Text('Hapus ulasanku'),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+    // ── Daftar ulasan pembaca lain (F015) ──
+  Widget _buildReviewList() {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+      decoration: _cardDecoration(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Ulasan Pembaca (${_reviews.length})',
+            style: const TextStyle(
+              fontFamily: _kSerif,
+              fontSize: 19,
+              fontWeight: FontWeight.w500,
+              color: _kInk,
+            ),
+          ),
+          const SizedBox(height: 12),
+          if (_reviews.isEmpty)
+            const Text(
+              'Belum ada ulasan. Jadilah yang pertama!',
+              style: TextStyle(fontFamily: _kSans, fontSize: 13, color: _kMuted),
+            ),
+          for (final r in _reviews)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    r['is_mine'] == true ? '${r['name']} (kamu)' : '${r['name']}',
+                    style: const TextStyle(
+                      fontFamily: _kSans,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: _kInk,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  _stars((r['rating'] as num).toDouble(), size: 14),
+                  if ((r['review'] as String).isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      r['review'] as String,
+                      style: const TextStyle(
+                        fontFamily: _kSans,
+                        fontSize: 13,
+                        color: _kBody,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
         ],
       ),
     );
