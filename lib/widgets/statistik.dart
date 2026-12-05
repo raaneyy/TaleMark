@@ -33,17 +33,12 @@ BoxDecoration _cardDecoration() => BoxDecoration(
   ],
 );
 
-// ─────────────────────── Data (dummy) ───────────────────────
-const _filters = ['Minggu Ini', 'Bulan Ini', 'Tahun 2024', 'Semua'];
-
-const _streakDays = [
-  ('S', '5'),
-  ('S', '6'),
-  ('R', '7'),
-  ('K', '8'),
-  ('J', '9'),
-  ('S', '10'),
-  ('M', '11'),
+// ─────────────────────── Filter periode ───────────────────────
+List<String> get _filters => [
+  'Minggu Ini',
+  'Bulan Ini',
+  'Tahun ${DateTime.now().year}',
+  'Semua',
 ];
 
 class _FavBook {
@@ -88,107 +83,148 @@ const _genres = [
 
 // ─────────────────────── Model Statistik ───────────────────────
 class ReadingStats {
+  final int? userId;
+  final String? userName;
+  final String? userEmail;
+
+  final int? currentStreak;
+  final int? longestStreak;
+  final String? lastReadDate;
+  final List<
+    ({String day, String dayName, String date, String fullDate, bool active})
+  >
+  streakDaysThisWeek;
+
+  final String? weeklyLabel;
+  final String? weeklyStartDate;
+  final String? weeklyEndDate;
   final int? weeklyCompletedBooks;
   final int? weeklyTotalPagesRead;
-  final int? weeklyBookReviews;
-  final int? weeklyTargetBooks;
+  final num? weeklyAveragePagesPerDay;
 
+  final String? monthlyLabel;
+  final String? monthlyMonthName;
+  final String? monthlyStartDate;
+  final String? monthlyEndDate;
   final int? monthlyCompletedBooks;
   final int? monthlyTotalPagesRead;
-  final int? monthlyBookReviews;
-  final int? monthlyTargetBooks;
+  final num? monthlyAveragePagesPerDay;
 
-  final int? totalCompletedBooks;
-  final int? totalPagesRead;
-  final int? totalBookReviews;
-  final int? totalTargetBooks;
+  final int? allTimeCompletedBooks;
+  final int? allTimeTotalPagesRead;
+  final int? allTimeCurrentlyReadingBooks;
 
-  final List<(String, String)> streakDays;
-  final int? streakCount;
+  // Field berikut belum tersedia pada response GET /api/reading-statistics
+  final int? bookReviews;
+  final int? targetBooks;
+  final List<({String title, String author, String? coverUrl})>? favoriteBooks;
+  final List<({String name, int percent, int books, Color color})>? genres;
 
   const ReadingStats({
+    this.userId,
+    this.userName,
+    this.userEmail,
+    this.currentStreak,
+    this.longestStreak,
+    this.lastReadDate,
+    this.streakDaysThisWeek = const [],
+    this.weeklyLabel,
+    this.weeklyStartDate,
+    this.weeklyEndDate,
     this.weeklyCompletedBooks,
     this.weeklyTotalPagesRead,
-    this.weeklyBookReviews,
-    this.weeklyTargetBooks,
+    this.weeklyAveragePagesPerDay,
+    this.monthlyLabel,
+    this.monthlyMonthName,
+    this.monthlyStartDate,
+    this.monthlyEndDate,
     this.monthlyCompletedBooks,
     this.monthlyTotalPagesRead,
-    this.monthlyBookReviews,
-    this.monthlyTargetBooks,
-    this.totalCompletedBooks,
-    this.totalPagesRead,
-    this.totalBookReviews,
-    this.totalTargetBooks,
-    this.streakDays = const [],
-    this.streakCount,
+    this.monthlyAveragePagesPerDay,
+    this.allTimeCompletedBooks,
+    this.allTimeTotalPagesRead,
+    this.allTimeCurrentlyReadingBooks,
+    this.bookReviews,
+    this.targetBooks,
+    this.favoriteBooks,
+    this.genres,
   });
 
   factory ReadingStats.fromJson(Map<String, dynamic> json) {
-    final rawData = json['data']; // TODO cek field dengan response asli
-    final data = rawData is Map ? rawData : json;
+    final rawData = json['data'];
+    final data = rawData is Map ? rawData : const <String, dynamic>{};
 
-    final rawWeekly = data['weekly']; // TODO cek field dengan response asli
-    final weekly = rawWeekly is Map ? rawWeekly : const <String, dynamic>{};
+    final rawUser = data['user'];
+    final user = rawUser is Map ? rawUser : const <String, dynamic>{};
 
-    final rawMonthly = data['monthly']; // TODO cek field dengan response asli
-    final monthly =
-        rawMonthly is Map ? rawMonthly : const <String, dynamic>{};
-
-    final rawTotal = data['total']; // TODO cek field dengan response asli
-    final total = rawTotal is Map ? rawTotal : const <String, dynamic>{};
-
-    final rawStreak = data['streak']; // TODO cek field dengan response asli
+    final rawStreak = data['streak'];
     final streak = rawStreak is Map ? rawStreak : const <String, dynamic>{};
 
-    final rawDays = streak['days_this_week']; // TODO cek field dengan response asli
-    final parsedDays = <(String, String)>[];
+    final rawWeekly = data['weekly'];
+    final weekly = rawWeekly is Map ? rawWeekly : const <String, dynamic>{};
+
+    final rawMonthly = data['monthly'];
+    final monthly = rawMonthly is Map ? rawMonthly : const <String, dynamic>{};
+
+    final rawAllTime = data['all_time'];
+    final allTime = rawAllTime is Map ? rawAllTime : const <String, dynamic>{};
+
+    final rawDays = streak['days_this_week'];
+    final parsedDays =
+        <
+          ({
+            String day,
+            String dayName,
+            String date,
+            String fullDate,
+            bool active,
+          })
+        >[];
     if (rawDays is List) {
-      const dayInitials = ['S', 'S', 'R', 'K', 'J', 'S', 'M'];
       for (final item in rawDays) {
         if (item is Map) {
-          // TODO cek field dengan response asli
-          final label = (item['day'] ?? item['label'] ?? '').toString();
-          final value = (item['date'] ?? item['number'] ?? '').toString();
-          if (label.isNotEmpty || value.isNotEmpty) {
-            parsedDays.add((label.isEmpty ? '-' : label, value));
-          }
-        } else if (item != null) {
-          final text = item.toString().trim();
-          if (text.isEmpty) continue;
-          final parsedDate = DateTime.tryParse(text);
-          if (parsedDate != null) {
-            parsedDays.add((
-              dayInitials[parsedDate.weekday - 1],
-              parsedDate.day.toString(),
-            ));
-          } else {
-            final label = text.length > 1
-                ? text.substring(0, 1).toUpperCase()
-                : text;
-            parsedDays.add((label, text));
-          }
+          final day = (item['day'] ?? '').toString();
+          final dayName = (item['day_name'] ?? '').toString();
+          final date = (item['date'] ?? '').toString();
+          final fullDate = (item['full_date'] ?? '').toString();
+          final active = item['active'] == true;
+          parsedDays.add((
+            day: day,
+            dayName: dayName,
+            date: date,
+            fullDate: fullDate,
+            active: active,
+          ));
         }
       }
     }
 
-    final streakCount = (streak['count'] as num?)?.toInt() ?? // TODO cek field dengan response asli
-        (parsedDays.isNotEmpty ? parsedDays.length : null);
-
     return ReadingStats(
-      weeklyCompletedBooks: (weekly['completed_books'] as num?)?.toInt(), // TODO cek field dengan response asli
-      weeklyTotalPagesRead: (weekly['total_pages_read'] as num?)?.toInt(), // TODO cek field dengan response asli
-      weeklyBookReviews: (weekly['book_reviews'] as num?)?.toInt(), // TODO cek field dengan response asli
-      weeklyTargetBooks: (weekly['target_books'] as num?)?.toInt(), // TODO cek field dengan response asli
-      monthlyCompletedBooks: (monthly['completed_books'] as num?)?.toInt(), // TODO cek field dengan response asli
-      monthlyTotalPagesRead: (monthly['total_pages_read'] as num?)?.toInt(), // TODO cek field dengan response asli
-      monthlyBookReviews: (monthly['book_reviews'] as num?)?.toInt(), // TODO cek field dengan response asli
-      monthlyTargetBooks: (monthly['target_books'] as num?)?.toInt(), // TODO cek field dengan response asli
-      totalCompletedBooks: (total['completed_books'] as num?)?.toInt(), // TODO cek field dengan response asli
-      totalPagesRead: (total['total_pages_read'] as num?)?.toInt(), // TODO cek field dengan response asli
-      totalBookReviews: (total['book_reviews'] as num?)?.toInt(), // TODO cek field dengan response asli
-      totalTargetBooks: (total['target_books'] as num?)?.toInt(), // TODO cek field dengan response asli
-      streakDays: parsedDays,
-      streakCount: streakCount,
+      userId: (user['id'] as num?)?.toInt(),
+      userName: user['name']?.toString(),
+      userEmail: user['email']?.toString(),
+      currentStreak: (streak['current_streak'] as num?)?.toInt(),
+      longestStreak: (streak['longest_streak'] as num?)?.toInt(),
+      lastReadDate: streak['last_read_date']?.toString(),
+      streakDaysThisWeek: parsedDays,
+      weeklyLabel: weekly['label']?.toString(),
+      weeklyStartDate: weekly['start_date']?.toString(),
+      weeklyEndDate: weekly['end_date']?.toString(),
+      weeklyCompletedBooks: (weekly['completed_books'] as num?)?.toInt(),
+      weeklyTotalPagesRead: (weekly['total_pages_read'] as num?)?.toInt(),
+      weeklyAveragePagesPerDay: weekly['average_pages_per_day'] as num?,
+      monthlyLabel: monthly['label']?.toString(),
+      monthlyMonthName: monthly['month_name']?.toString(),
+      monthlyStartDate: monthly['start_date']?.toString(),
+      monthlyEndDate: monthly['end_date']?.toString(),
+      monthlyCompletedBooks: (monthly['completed_books'] as num?)?.toInt(),
+      monthlyTotalPagesRead: (monthly['total_pages_read'] as num?)?.toInt(),
+      monthlyAveragePagesPerDay: monthly['average_pages_per_day'] as num?,
+      allTimeCompletedBooks:
+          (allTime['total_completed_books'] as num?)?.toInt(),
+      allTimeTotalPagesRead: (allTime['total_pages_read'] as num?)?.toInt(),
+      allTimeCurrentlyReadingBooks:
+          (allTime['currently_reading_books'] as num?)?.toInt(),
     );
   }
 
@@ -197,28 +233,29 @@ class ReadingStats {
     int? totalPagesRead,
     int? bookReviews,
     int? targetBooks,
-  }) periodForFilter(int filterIndex) {
+  })
+  periodForFilter(int filterIndex) {
     switch (filterIndex) {
       case 0:
         return (
           completedBooks: weeklyCompletedBooks,
           totalPagesRead: weeklyTotalPagesRead,
-          bookReviews: weeklyBookReviews,
-          targetBooks: weeklyTargetBooks,
+          bookReviews: bookReviews,
+          targetBooks: targetBooks,
         );
       case 1:
         return (
           completedBooks: monthlyCompletedBooks,
           totalPagesRead: monthlyTotalPagesRead,
-          bookReviews: monthlyBookReviews,
-          targetBooks: monthlyTargetBooks,
+          bookReviews: bookReviews,
+          targetBooks: targetBooks,
         );
       case 3:
         return (
-          completedBooks: totalCompletedBooks,
-          totalPagesRead: totalPagesRead,
-          bookReviews: totalBookReviews,
-          targetBooks: totalTargetBooks,
+          completedBooks: allTimeCompletedBooks,
+          totalPagesRead: allTimeTotalPagesRead,
+          bookReviews: bookReviews,
+          targetBooks: targetBooks,
         );
       default:
         return (
@@ -249,6 +286,8 @@ class StatsScreen extends StatefulWidget {
 class _StatsScreenState extends State<StatsScreen> {
   int _filter = 0;
   ReadingStats? _stats;
+  bool _isLoading = true;
+  String? _errorMessage;
 
   @override
   void initState() {
@@ -257,11 +296,25 @@ class _StatsScreenState extends State<StatsScreen> {
   }
 
   Future<void> _loadStats() async {
-    final json = await AuthService.getReadingStatistics();
-    if (!mounted || json == null) return;
     setState(() {
-      _stats = ReadingStats.fromJson(json);
+      _isLoading = true;
+      _errorMessage = null;
     });
+    try {
+      final json = await AuthService.getReadingStatistics();
+      if (!mounted) return;
+      setState(() {
+        _stats = ReadingStats.fromJson(json);
+        _isLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _stats = null;
+        _errorMessage = e.toString().replaceFirst('Exception: ', '');
+        _isLoading = false;
+      });
+    }
   }
 
   @override
@@ -273,56 +326,131 @@ class _StatsScreenState extends State<StatsScreen> {
           : null,
       body: SafeArea(
         bottom: false,
-        child: ListView(
-          padding: const EdgeInsets.only(bottom: 28),
-          children: [
-            const TaleMarkHeader(),
-            const SizedBox(height: 10),
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16),
-              child: Text(
-                'Statistik Baca',
-                style: TextStyle(
-                  fontFamily: _kSerif,
-                  fontSize: 26,
-                  fontWeight: FontWeight.w500,
-                  color: _kInk,
+        child: RefreshIndicator(
+          color: _kInk,
+          onRefresh: _loadStats,
+          child: ListView(
+            padding: const EdgeInsets.only(bottom: 28),
+            children: [
+              const TaleMarkHeader(),
+              const SizedBox(height: 10),
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 16),
+                child: Text(
+                  'Statistik Baca',
+                  style: TextStyle(
+                    fontFamily: _kSerif,
+                    fontSize: 26,
+                    fontWeight: FontWeight.w500,
+                    color: _kInk,
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: 18),
-            _FilterChips(
-              selected: _filter,
-              onChanged: (i) => setState(() => _filter = i),
-            ),
-            const SizedBox(height: 22),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: _StreakCard(
-                streakCount: _stats?.streakCount,
-                streakDays: _stats?.streakDays,
+              const SizedBox(height: 18),
+              _FilterChips(
+                selected: _filter,
+                onChanged: (i) => setState(() => _filter = i),
               ),
-            ),
-            const SizedBox(height: 14),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: _SummaryGrid(
-                stats: _stats,
-                filterIndex: _filter,
+              if (_isLoading) ...[
+                const SizedBox(height: 14),
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 16),
+                  child: LinearProgressIndicator(
+                    minHeight: 2,
+                    color: _kInk,
+                    backgroundColor: _kTrack,
+                  ),
+                ),
+              ],
+              if (_errorMessage != null) ...[
+                const SizedBox(height: 14),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: _ErrorBanner(
+                    message: _errorMessage!,
+                    onRetry: _loadStats,
+                  ),
+                ),
+              ],
+              const SizedBox(height: 22),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: _StreakCard(
+                  currentStreak: _stats?.currentStreak,
+                  streakDays: _stats?.streakDaysThisWeek,
+                ),
               ),
-            ),
-            const SizedBox(height: 22),
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16),
-              child: _FavoriteBooksCard(),
-            ),
-            const SizedBox(height: 22),
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16),
-              child: _GenreCard(),
-            ),
-          ],
+              const SizedBox(height: 14),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: _SummaryGrid(stats: _stats, filterIndex: _filter),
+              ),
+              const SizedBox(height: 22),
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 16),
+                child: _FavoriteBooksCard(),
+              ),
+              const SizedBox(height: 22),
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 16),
+                child: _GenreCard(),
+              ),
+            ],
+          ),
         ),
+      ),
+    );
+  }
+}
+
+class _ErrorBanner extends StatelessWidget {
+  final String message;
+  final VoidCallback onRetry;
+
+  const _ErrorBanner({required this.message, required this.onRetry});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: _kInset,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: _kTrack),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.error_outline_rounded, size: 18, color: _kBody),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              message,
+              style: const TextStyle(
+                fontFamily: _kSans,
+                fontSize: 12.5,
+                color: _kBody,
+              ),
+            ),
+          ),
+          TextButton(
+            onPressed: onRetry,
+            style: TextButton.styleFrom(
+              foregroundColor: _kInk,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            child: const Text(
+              'Coba Lagi',
+              style: TextStyle(
+                fontFamily: _kSans,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -341,12 +469,13 @@ class _FilterChips extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final filters = _filters;
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Row(
         children: [
-          for (int i = 0; i < _filters.length; i++) ...[
+          for (int i = 0; i < filters.length; i++) ...[
             GestureDetector(
               onTap: () => onChanged(i),
               child: AnimatedContainer(
@@ -360,7 +489,7 @@ class _FilterChips extends StatelessWidget {
                   borderRadius: BorderRadius.circular(100),
                 ),
                 child: Text(
-                  _filters[i],
+                  filters[i],
                   style: TextStyle(
                     fontFamily: _kSans,
                     fontSize: 14,
@@ -370,7 +499,7 @@ class _FilterChips extends StatelessWidget {
                 ),
               ),
             ),
-            if (i != _filters.length - 1) const SizedBox(width: 10),
+            if (i != filters.length - 1) const SizedBox(width: 10),
           ],
         ],
       ),
@@ -380,17 +509,47 @@ class _FilterChips extends StatelessWidget {
 
 // ─────────────────────── Streak card ───────────────────────
 class _StreakCard extends StatelessWidget {
-  final int? streakCount;
-  final List<(String, String)>? streakDays;
+  final int? currentStreak;
+  final List<
+    ({String day, String dayName, String date, String fullDate, bool active})
+  >?
+  streakDays;
 
-  const _StreakCard({this.streakCount, this.streakDays});
+  const _StreakCard({this.currentStreak, this.streakDays});
 
   @override
   Widget build(BuildContext context) {
-    final days = (streakDays != null && streakDays!.isNotEmpty)
-        ? streakDays!
-        : _streakDays;
-    final count = streakCount ?? days.length;
+    final now = DateTime.now();
+    final monday = DateTime(
+      now.year,
+      now.month,
+      now.day,
+    ).subtract(Duration(days: now.weekday - 1));
+    const dayInitials = ['S', 'S', 'R', 'K', 'J', 'S', 'M'];
+
+    final activeDates = <String>{};
+    if (streakDays != null) {
+      for (final item in streakDays!) {
+        if (item.active && item.fullDate.isNotEmpty) {
+          activeDates.add(item.fullDate);
+        }
+      }
+    }
+
+    final days = List.generate(7, (i) {
+      final date = monday.add(Duration(days: i));
+      final fullDate =
+          '${date.year.toString().padLeft(4, '0')}-'
+          '${date.month.toString().padLeft(2, '0')}-'
+          '${date.day.toString().padLeft(2, '0')}';
+      return (
+        day: dayInitials[i],
+        date: date.day.toString(),
+        active: activeDates.contains(fullDate),
+      );
+    });
+
+    final count = currentStreak ?? 0;
 
     return Container(
       width: double.infinity,
@@ -427,7 +586,7 @@ class _StreakCard extends StatelessWidget {
                   child: Column(
                     children: [
                       Text(
-                        d.$1,
+                        d.day,
                         style: const TextStyle(
                           fontFamily: _kSans,
                           fontSize: 11,
@@ -441,16 +600,17 @@ class _StreakCard extends StatelessWidget {
                         margin: const EdgeInsets.symmetric(horizontal: 4),
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
-                          color: _kInk,
+                          color: d.active ? _kInk : _kInset,
                           borderRadius: BorderRadius.circular(5),
+                          border: d.active ? null : Border.all(color: _kTrack),
                         ),
                         child: Text(
-                          d.$2,
-                          style: const TextStyle(
+                          d.date,
+                          style: TextStyle(
                             fontFamily: _kSans,
                             fontSize: 12,
                             fontWeight: FontWeight.w500,
-                            color: Colors.white,
+                            color: d.active ? Colors.white : _kMuted,
                           ),
                         ),
                       ),
@@ -493,24 +653,22 @@ class _SummaryGrid extends StatelessWidget {
     final bookReviews = period?.bookReviews;
     final targetBooks = period?.targetBooks;
 
-    final reviewsText = bookReviews != null ? '$bookReviews Books' : '10 Books';
-    final pagesText = totalPagesRead != null
-        ? _formatThousands(totalPagesRead)
-        : '9.840';
+    final reviewsText = '${bookReviews ?? 0} Books';
+    final pagesText = _formatThousands(totalPagesRead ?? 0);
     final String avgPagesText;
-    if (totalPagesRead == null || completedBooks == null) {
-      avgPagesText = '~317 hal/buku';
-    } else if (completedBooks > 0) {
-      avgPagesText = '~${(totalPagesRead / completedBooks).round()} hal/buku';
-    } else {
+    if (totalPagesRead == null ||
+        totalPagesRead == 0 ||
+        completedBooks == null ||
+        completedBooks == 0) {
       avgPagesText = '0 hal/buku';
+    } else {
+      avgPagesText = '~${(totalPagesRead / completedBooks).round()} hal/buku';
     }
-    final completedText =
-        completedBooks != null ? '$completedBooks Buku' : '20 Buku';
+    final completedText = '${completedBooks ?? 0} Buku';
     final progressValue =
         (completedBooks != null && targetBooks != null && targetBooks > 0)
             ? (completedBooks / targetBooks).clamp(0.0, 1.0)
-            : 0.83;
+            : 0.0;
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -769,7 +927,7 @@ class _FavBookTile extends StatelessWidget {
                 ),
               ],
             ),
-            ),
+          ),
           const SizedBox(width: 4),
         ],
       ),
@@ -790,7 +948,7 @@ class _GenreCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-        // ── Judul kartu (dipindah ke atas) ──
+          // ── Judul kartu (dipindah ke atas) ──
           const Text(
             'Preferensi Bacaan',
             style: TextStyle(

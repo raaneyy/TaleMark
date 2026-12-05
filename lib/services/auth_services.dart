@@ -10,7 +10,7 @@ class AuthService {
   // Ganti IP ini sesuai alamat IP host server backend Anda
   // Untuk Android Emulator biasanya: http://10.0.2.2:8000/api
   // Untuk HP fisik / jaringan Wi-Fi lokal: http://192.168.1.6:8000/api atau http://10.177.231.149:8000/api
-  static const String baseUrl = 'http://10.95.233.149:8000/api';
+  static const String baseUrl = 'http://10.219.134.157:8000/api';
   //static const String baseUrl = 'http://127.0.0.1:8000/api';
 
   static const FlutterSecureStorage _storage = FlutterSecureStorage();
@@ -198,11 +198,11 @@ class AuthService {
   }
 
   /// Mengambil statistik baca pengguna dari backend
-  static Future<Map<String, dynamic>?> getReadingStatistics() async {
+  static Future<Map<String, dynamic>> getReadingStatistics() async {
     try {
       final token = await getToken();
       if (token == null || token.isEmpty) {
-        return null;
+        throw Exception('Sesi login tidak ditemukan. Silakan login kembali.');
       }
 
       final response = await http
@@ -215,20 +215,38 @@ class AuthService {
           )
           .timeout(const Duration(seconds: 10));
 
-      if (response.statusCode != 200) {
-        return null;
+      Map<String, dynamic> data;
+      try {
+        final decoded = jsonDecode(response.body);
+        if (decoded is Map<String, dynamic>) {
+          data = decoded;
+        } else if (decoded is Map) {
+          data = Map<String, dynamic>.from(decoded);
+        } else {
+          throw const FormatException('Invalid JSON object');
+        }
+      } catch (_) {
+        throw Exception(
+          'Format respon tidak valid dari server (${response.statusCode}).',
+        );
       }
 
-      final decoded = jsonDecode(response.body);
-      if (decoded is Map<String, dynamic>) {
-        return decoded;
+      if (response.statusCode == 200) {
+        return data;
       }
-      if (decoded is Map) {
-        return Map<String, dynamic>.from(decoded);
-      }
-      return null;
-    } catch (_) {
-      return null;
+
+      final message =
+          data['message']?.toString() ??
+          'Gagal memuat statistik (${response.statusCode}).';
+      throw Exception(message);
+    } on SocketException {
+      throw Exception(
+        'Tidak dapat terhubung ke server ($baseUrl). Pastikan backend aktif dan URL IP sesuai.',
+      );
+    } on http.ClientException {
+      throw Exception('Gagal menghubungi server. Periksa koneksi jaringan Anda.');
+    } on TimeoutException {
+      throw Exception('Koneksi ke server waktu habis (timeout). Silakan coba lagi.');
     }
   }
 
