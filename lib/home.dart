@@ -143,6 +143,9 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  final GlobalKey<LibraryScreenState> _libraryKey =
+  GlobalKey<LibraryScreenState>();
+
   int _tab = 0;
   int _chip = 0;
   final _chips = const ['All', 'Fiction', 'Philosophy', 'Sci-Fi'];
@@ -169,12 +172,19 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  void _onAddBook() {
+  Future<void> _onAddBook() async {
     _closeMenu();
-    Navigator.push(
+
+    final result = await Navigator.push<bool>(
       context,
-      MaterialPageRoute(builder: (_) => const TambahBukuScreen()),
+      MaterialPageRoute(
+        builder: (_) => const TambahBukuScreen(),
+      ),
     );
+
+    if (result == true) {
+      await _libraryKey.currentState?.refreshBooks();
+    }
   }
 
   void _onSetTimer() {
@@ -312,7 +322,10 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ),
           // Tab 1–4: halaman lain (bottom nav bawaannya dimatikan)
-          const LibraryScreen(showBottomNav: false),
+          LibraryScreen(
+            key: _libraryKey,
+            showBottomNav: false,
+          ),
           const FeedPage(),
           const StatsScreen(showBottomNav: false),
           const AccountScreen(showBottomNav: false),
