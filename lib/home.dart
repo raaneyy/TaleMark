@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'book_search_screen.dart';
 import 'scan_book_page.dart';
 import 'timer_screen.dart';
 import 'tambah_buku_screen.dart';
@@ -144,7 +145,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   final GlobalKey<LibraryScreenState> _libraryKey =
-  GlobalKey<LibraryScreenState>();
+      GlobalKey<LibraryScreenState>();
 
   int _tab = 0;
   int _chip = 0;
@@ -172,14 +173,24 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  void _searchBooks(String query) {
+    final searchQuery = query.trim();
+    if (searchQuery.isEmpty) return;
+
+    FocusScope.of(context).unfocus();
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => BookSearchScreen(query: searchQuery)),
+    );
+  }
+
   Future<void> _onAddBook() async {
     _closeMenu();
 
     final result = await Navigator.push<bool>(
       context,
-      MaterialPageRoute(
-        builder: (_) => const TambahBukuScreen(),
-      ),
+      MaterialPageRoute(builder: (_) => const TambahBukuScreen()),
     );
 
     if (result == true) {
@@ -272,7 +283,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   padding: const EdgeInsets.only(bottom: 90),
                   children: [
                     const TaleMarkHeader(),
-                    _SearchBar(onScan: _openScanner),
+                    _SearchBar(onScan: _openScanner, onSearch: _searchBooks),
                     const SizedBox(height: 10),
                     _buildChips(),
                     const SizedBox(height: 14),
@@ -322,10 +333,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ),
           // Tab 1–4: halaman lain (bottom nav bawaannya dimatikan)
-          LibraryScreen(
-            key: _libraryKey,
-            showBottomNav: false,
-          ),
+          LibraryScreen(key: _libraryKey, showBottomNav: false),
           const FeedPage(),
           const StatsScreen(showBottomNav: false),
           const AccountScreen(showBottomNav: false),
@@ -463,9 +471,24 @@ typedef _Header = TaleMarkHeader;
 void _showHomeNotifications(BuildContext context) =>
     showTaleMarkNotifications(context);
 
-class _SearchBar extends StatelessWidget {
+class _SearchBar extends StatefulWidget {
   final VoidCallback? onScan;
-  const _SearchBar({this.onScan});
+  final ValueChanged<String>? onSearch;
+
+  const _SearchBar({this.onScan, this.onSearch});
+
+  @override
+  State<_SearchBar> createState() => _SearchBarState();
+}
+
+class _SearchBarState extends State<_SearchBar> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -486,13 +509,18 @@ class _SearchBar extends StatelessWidget {
         ),
         child: Row(
           children: [
-            const SizedBox(width: 10),
-            const Icon(Icons.search, color: kMuted, size: 20),
-            const SizedBox(width: 8),
-            const Expanded(
+            IconButton(
+              tooltip: 'Cari buku',
+              onPressed: () => widget.onSearch?.call(_controller.text),
+              icon: const Icon(Icons.search, color: kMuted, size: 20),
+            ),
+            Expanded(
               child: TextField(
-                style: TextStyle(fontSize: 13),
-                decoration: InputDecoration(
+                controller: _controller,
+                textInputAction: TextInputAction.search,
+                onSubmitted: widget.onSearch,
+                style: const TextStyle(fontSize: 13),
+                decoration: const InputDecoration(
                   hintText: 'Search books, authors, ISBN, genres…',
                   hintStyle: TextStyle(color: kMuted, fontSize: 13),
                   filled: false,
@@ -517,7 +545,7 @@ class _SearchBar extends StatelessWidget {
                 padding: EdgeInsets.zero,
                 tooltip: 'Scan Barcode',
                 onPressed:
-                    onScan ??
+                    widget.onScan ??
                     () => Navigator.push(
                       context,
                       MaterialPageRoute(builder: (_) => const ScanBookPage()),

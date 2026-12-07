@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import 'library_screen.dart';
+import 'services/library_book_service.dart';
 import 'widgets/add_quote_dialog.dart';
 
 // ─────────────────────── Konstanta desain ───────────────────────
@@ -14,7 +15,6 @@ const _kTrack = Color(0xFFF1F1EF);
 const _kInset = Color(0xFFF4F4F2);
 const _kSerif = 'Newsreader';
 const _kSans = 'Inter';
-
 const _kStatusLabels = ['Want to Read', 'Reading', 'Finished'];
 
 /// Hanya untuk preview layar ini secara terpisah.
@@ -39,7 +39,8 @@ void main() {
           totalPages: 320,
           currentPage: 77,
           rating: 4.6,
-          description: 'Novel tentang persahabatan, harapan, dan kenangan masa lalu. Lail berusaha mengatasi trauma masa lalu dan kerinduan mendalam pada sahabatnya, Esok. Di tengah dunia yang terus berubah, ia belajar menerima apa yang telah hilang.',
+          description:
+              'Novel tentang persahabatan, harapan, dan kenangan masa lalu. Lail berusaha mengatasi trauma masa lalu dan kerinduan mendalam pada sahabatnya, Esok. Di tengah dunia yang terus berubah, ia belajar menerima apa yang telah hilang.',
           quotes: const [
             BookQuote(
               label: 'ENDING',
@@ -79,11 +80,15 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
   static const double _minutesPerPage = 0.5;
 
   late int _status; // 0 = Want to Read, 1 = Reading, 2 = Finished
+  late int _totalPages;
   late int _currentPage;
   late final TextEditingController _pageCtrl;
   late final List<BookQuote> _quotes;
+  int? _libraryBookId;
+  bool _isLoadingLibraryBook = true;
+  bool _isSaving = false;
   bool _expanded = false;
-  int _myScore = 0;
+  double _myScore = 0;
 
   BookModel get book => widget.book;
 
@@ -92,9 +97,11 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
     super.initState();
     final p = book.progress;
     _status = p >= 1.0 ? 2 : (p > 0 ? 1 : 0);
-    _currentPage = book.currentPage.clamp(0, book.totalPages).toInt();
+    _totalPages = book.totalPages;
+    _currentPage = book.currentPage.clamp(0, _totalPages).toInt();
     _pageCtrl = TextEditingController(text: '$_currentPage');
     _quotes = List<BookQuote>.of(book.quotes);
+    _loadLibraryBook();
   }
 
   @override
@@ -105,11 +112,11 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
 
   // ── Helper hitung ──
   int get _percent =>
-      book.totalPages == 0 ? 0 : (_currentPage / book.totalPages * 100).round();
+      _totalPages == 0 ? 0 : (_currentPage / _totalPages * 100).round();
 
-  double get _progressValue => book.totalPages == 0
+  double get _progressValue => _totalPages == 0
       ? 0.0
-      : (_currentPage / book.totalPages).clamp(0.0, 1.0).toDouble();
+      : (_currentPage / _totalPages).clamp(0.0, 1.0).toDouble();
 
   String _fmtNumber(int n) => n.toString().replaceAllMapped(
     RegExp(r'\B(?=(\d{3})+(?!\d))'),
@@ -117,26 +124,199 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
   );
 
   // ── Aksi ──
-  void _saveProgress() {
+  Future<void> _loadLibraryBook() async {
+    try {
+      final existing = await LibraryBookService.findBook(
+        title: book.title,
+        author: book.author,
+      );
+      final record =
+          existing ??
+          await LibraryBookService.saveBook(
+            id: null,
+            data: {..._bookMetadata(), ..._readingStateData()},
+          );
+      if (!mounted) return;
+
+      _applyLibraryBook(record);
+      if (existing == null) _snack('Buku ditambahkan ke library.');
+    } catch (error) {
+      if (mounted) {
+        _snack(
+          'Gagal memuat data buku dari server: '
+          '${error.toString().replaceFirst('Exception: ', '')}',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isLoadingLibraryBook = false);
+    }
+  }
+
+  void _applyLibraryBook(LibraryBookRecord record) {
+    setState(() {
+      _libraryBookId = record.id;
+      _status = switch (record.status) {
+        'Akan Dibaca (TBR)' => 0,
+        'Sudah Selesai' => 2,
+        'Sedang Dibaca' => 1,
+        _ => _status,
+      };
+      _totalPages = record.totalPages;
+      _currentPage = record.currentPage.clamp(0, _totalPages).toInt();
+      _pageCtrl.text = '$_currentPage';
+      _myScore = record.rating ?? 0;
+      _quotes
+        ..clear()
+        ..addAll(
+          record.quotes.map(
+            (quote) => BookQuote(label: quote['label']!, text: quote['text']!),
+          ),
+        );
+    });
+  }
+
+  String _statusFor(int index) => switch (index) {
+    0 => 'Akan Dibaca (TBR)',
+    1 => 'Sedang Dibaca',
+    _ => 'Sudah Selesai',
+  };
+
+  Map<String, dynamic> _bookMetadata() => {
+    'title': book.title,
+    'author': book.author,
+    'publication_year': book.year,
+    'total_pages': _totalPages,
+    'genres': (book.subGenres ?? book.genre)
+        .split(',')
+        .map((genre) => genre.trim())
+        .where((genre) => genre.isNotEmpty)
+        .toList(),
+    'description': book.description,
+    'format': book.format,
+    'readers': book.readers,
+  };
+
+  Map<String, dynamic> _readingStateData({
+    int? status,
+    int? currentPage,
+    double? rating,
+    List<BookQuote>? quotes,
+  }) {
+    final nextQuotes = quotes ?? _quotes;
+    return {
+      'current_page': currentPage ?? _currentPage,
+      'status': _statusFor(status ?? _status),
+      'rating': rating == null
+          ? _myScore == 0
+                ? null
+                : _myScore
+          : rating == 0
+          ? null
+          : rating,
+      'quotes': nextQuotes
+          .map((quote) => {'label': quote.label, 'text': quote.text})
+          .toList(),
+    };
+  }
+
+  Future<LibraryBookRecord?> _persistState({
+    int? status,
+    int? currentPage,
+    double? rating,
+    List<BookQuote>? quotes,
+  }) async {
+    if (_isLoadingLibraryBook || _isSaving) return null;
+
+    final nextStatus = status ?? _status;
+    final nextPage = currentPage ?? _currentPage;
+    final nextQuotes = quotes ?? _quotes;
+
+    setState(() => _isSaving = true);
+    try {
+      var id = _libraryBookId;
+      id ??= (await LibraryBookService.findBook(
+        title: book.title,
+        author: book.author,
+      ))?.id;
+
+      final data = _readingStateData(
+        status: nextStatus,
+        currentPage: nextPage,
+        rating: rating,
+        quotes: nextQuotes,
+      );
+      if (id == null) data.addAll(_bookMetadata());
+
+      final record = await LibraryBookService.saveBook(id: id, data: data);
+      if (mounted) setState(() => _libraryBookId = record.id);
+      return record;
+    } catch (error) {
+      if (mounted) {
+        _snack(
+          'Gagal menyimpan ke server: '
+          '${error.toString().replaceFirst('Exception: ', '')}',
+        );
+      }
+      return null;
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
+    }
+  }
+
+  Future<void> _selectStatus(int index) async {
+    if (index == _status && _libraryBookId != null) return;
+    final page = index == 2 ? _totalPages : _currentPage;
+    final record = await _persistState(status: index, currentPage: page);
+    if (record == null || !mounted) return;
+    setState(() {
+      _status = index;
+      _currentPage = record.currentPage.clamp(0, _totalPages).toInt();
+      _pageCtrl.text = '$_currentPage';
+    });
+    _snack('Status buku tersimpan.');
+  }
+
+  Future<void> _saveProgress() async {
     final v = int.tryParse(_pageCtrl.text.trim());
     if (v == null) {
       _snack('Masukkan nomor halaman yang valid');
       return;
     }
-    final page = v.clamp(0, book.totalPages).toInt();
+    final page = v.clamp(0, _totalPages).toInt();
+    final record = await _persistState(currentPage: page);
+    if (record == null || !mounted) return;
     setState(() {
-      _currentPage = page;
-      _pageCtrl.text = '$page';
+      _currentPage = record.currentPage.clamp(0, _totalPages).toInt();
+      _pageCtrl.text = '$_currentPage';
     });
     FocusScope.of(context).unfocus();
-    _snack('Progres tersimpan: halaman $page dari ${book.totalPages}');
+    _snack('Progres tersimpan: halaman $_currentPage dari $_totalPages');
+  }
+
+  Future<void> _saveScore(int score) async {
+    final nextScore = _myScore == score ? 0.0 : score.toDouble();
+    final record = await _persistState(rating: nextScore);
+    if (record == null || !mounted) return;
+    setState(() => _myScore = record.rating ?? 0);
   }
 
   Future<void> _addQuote() async {
     final text = await showAddQuoteDialog(context);
     if (text == null || text.trim().isEmpty || !mounted) return;
+    final updatedQuotes = [
+      ..._quotes,
+      BookQuote(label: 'PAGE $_currentPage', text: text.trim()),
+    ];
+    final record = await _persistState(quotes: updatedQuotes);
+    if (record == null || !mounted) return;
     setState(
-      () => _quotes.add(BookQuote(label: 'PAGE $_currentPage', text: text.trim())),
+      () => _quotes
+        ..clear()
+        ..addAll(
+          record.quotes.map(
+            (quote) => BookQuote(label: quote['label']!, text: quote['text']!),
+          ),
+        ),
     );
   }
 
@@ -330,7 +510,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
     final parts = <String>[
       if (book.year != null) '${book.year}',
       if (book.format != null) book.format!,
-      '${book.totalPages} pages',
+      '$_totalPages pages',
     ];
 
     final spans = <InlineSpan>[];
@@ -436,7 +616,9 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
             Expanded(
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
-                onTap: () => setState(() => _status = i),
+                onTap: _isLoadingLibraryBook || _isSaving
+                    ? null
+                    : () => _selectStatus(i),
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 180),
                   padding: const EdgeInsets.symmetric(vertical: 11),
@@ -509,7 +691,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
               ),
               const SizedBox(width: 8),
               Text(
-                'p. $_currentPage of ${book.totalPages} ($_percent%)',
+                'p. $_currentPage of $_totalPages ($_percent%)',
                 style: const TextStyle(
                   fontFamily: _kSans,
                   fontSize: 11.5,
@@ -576,7 +758,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                       ),
                     ),
                     Text(
-                      '/${book.totalPages}',
+                      '/$_totalPages',
                       style: const TextStyle(
                         fontFamily: _kSerif,
                         fontSize: 26,
@@ -595,7 +777,9 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
             width: double.infinity,
             height: 46,
             child: ElevatedButton.icon(
-              onPressed: _saveProgress,
+              onPressed: _isLoadingLibraryBook || _isSaving
+                  ? null
+                  : _saveProgress,
               icon: const Icon(Icons.bookmark_added_outlined, size: 18),
               label: const Text(
                 'Save reading progress',
@@ -735,8 +919,9 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                 const Spacer(),
                 for (int i = 1; i <= 5; i++)
                   GestureDetector(
-                    onTap: () =>
-                        setState(() => _myScore = _myScore == i ? 0 : i),
+                    onTap: _isLoadingLibraryBook || _isSaving
+                        ? null
+                        : () => _saveScore(i),
                     child: Padding(
                       padding: const EdgeInsets.only(left: 10),
                       child: Icon(
@@ -787,7 +972,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
           ),
         ),
         TextButton.icon(
-          onPressed: _addQuote,
+          onPressed: _isLoadingLibraryBook || _isSaving ? null : _addQuote,
           icon: const Icon(Icons.add_rounded, size: 18),
           label: const Text(
             'New Quote',
