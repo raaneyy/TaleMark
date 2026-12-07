@@ -1,7 +1,11 @@
 import 'dart:io';
+import 'dart:convert';
+import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:http/http.dart' as http;
+import 'package:tale_mark/services/auth_services.dart';
 
 import 'app_theme.dart';
 import 'scan_book_page.dart';
@@ -51,6 +55,7 @@ class _TambahBukuScreenState extends State<TambahBukuScreen> {
   String statusTerpilih = 'Sedang Dibaca';
   // Foto sampul yang dipilih pengguna (null berarti belum ada foto)
   File? fotoSampul;
+  bool _isSaving = false;
 
   @override
   void dispose() {
@@ -64,32 +69,174 @@ class _TambahBukuScreenState extends State<TambahBukuScreen> {
   }
 
   // Saat tombol Simpan ditekan
-  void simpanBuku() {
-    if (formKey.currentState!.validate()) {
-      // TODO (backend): kirim data buku ke server/database.
-      // Data yang sudah tersedia: _isbnController.text, _judulController.text,
-      // _penulisController.text, _penerbitController.text, _tahunController.text,
-      // _halamanController.text, bahasaTerpilih, genreTerpilih, statusTerpilih
+
+  Future<void> simpanBuku() async {
+    // Cegah pengiriman berulang
+    if (_isSaving) return;
+
+    // Validasi formulir
+    if (!formKey.currentState!.validate()) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Masih ada kolom yang belum diisi dengan benar.',
+          ),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
+    setState(() {
+      _isSaving = true;
+    });
+
+    try {
+      // 1. Ambil token autentikasi
+      final token = await AuthService.getToken();
+
+      if (token == null || token.isEmpty) {
+        throw Exception(
+          'Sesi login tidak ditemukan. Silakan login kembali.',
+        );
+      }
+
+      // 2. Siapkan permintaan multipart ke Laravel
+      final request = http.MultipartRequest(
+        'POST',
+        Uri.parse('${AuthService.baseUrl}/books/manual'),
+      );
+
+      request.headers.addAll({
+        'Accept': 'application/json',
+        'Authorization': 'Bearer $token',
+      });
+
+      // 3. Masukkan data buku
+      request.fields.addAll({
+        'judul': _judulController.text.trim(),
+        'penulis': _penulisController.text.trim(),
+        'status': statusTerpilih,
+      });
+
+      final isbn = _isbnController.text
+          .replaceAll('-', '')
+          .replaceAll(' ', '')
+          .trim();
+
+      if (isbn.isNotEmpty) {
+        request.fields['isbn'] = isbn;
+      }
+
+      final penerbit = _penerbitController.text.trim();
+      if (penerbit.isNotEmpty) {
+        request.fields['penerbit'] = penerbit;
+      }
+
+      final tahun = _tahunController.text.trim();
+      if (tahun.isNotEmpty) {
+        request.fields['tahun_terbit'] = tahun;
+      }
+
+      final halaman = _halamanController.text.trim();
+      if (halaman.isNotEmpty) {
+        request.fields['halaman'] = halaman;
+      }
+
+      if (genreTerpilih.isNotEmpty) {
+        request.fields['kategori'] = genreTerpilih.join(', ');
+      }
+
+      // 4. Masukkan foto sampul jika pengguna memilih foto
+      if (fotoSampul != null) {
+        request.files.add(
+          await http.MultipartFile.fromPath(
+            'sampul',
+            fotoSampul!.path,
+          ),
+        );
+      }
+
+      // 5. Kirim permintaan ke Laravel
+      final streamedResponse = await request.send().timeout(
+        const Duration(seconds: 60),
+      );
+
+      final response = await http.Response.fromStream(
+        streamedResponse,
+      );
+
+      // 6. Baca respons Laravel
+      Map<String, dynamic> data;
+
+      try {
+        data = jsonDecode(response.body) as Map<String, dynamic>;
+      } catch (_) {
+        throw Exception(
+          'Respons server tidak valid (${response.statusCode}).',
+        );
+      }
+
+      if (response.statusCode >= 200 &&
+          response.statusCode < 300 &&
+          data['success'] == true) {
+        if (!mounted) return;
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              data['message']?.toString() ??
+                  'Buku berhasil ditambahkan.',
+            ),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+
+        Navigator.pop(context, true);
+      } else {
+        // Ambil pesan kesalahan dari Laravel
+        String message = data['message']?.toString() ??
+            'Buku gagal ditambahkan.';
+
+        final errors = data['errors'];
+
+        if (errors is Map && errors.isNotEmpty) {
+          final firstError = errors.values.first;
+
+          if (firstError is List && firstError.isNotEmpty) {
+            message = firstError.first.toString();
+          }
+        }
+
+        throw Exception(
+          'HTTP ${response.statusCode}: $message',
+        );
+      }
+    } on TimeoutException {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Koneksi ke server timeout. Coba lagi.'),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Buku "${_judulController.text.trim()}" berhasil ditambahkan',
+            e.toString().replaceFirst('Exception: ', ''),
           ),
           behavior: SnackBarBehavior.floating,
         ),
       );
-      Navigator.pop(context); // kembali ke Home
-    } else {
-      // Ada kolom yang belum benar, kasih tahu pembaca
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Masih ada kolom yang belum diisi dengan benar. Cek tulisan merah di atas.',
-          ),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSaving = false;
+        });
+      }
     }
   }
 
@@ -406,8 +553,8 @@ class _TambahBukuScreenState extends State<TambahBukuScreen> {
           validator: (String? value) {
             if (value == null || value.isEmpty) return null; // boleh kosong
             String angka = value.replaceAll('-', '').replaceAll(' ', '');
-            if (angka.length != 10 && angka.length != 13) {
-              return 'ISBN harus 10 atau 13 digit';
+            if (angka.length != 13) {
+              return 'ISBN harus terdiri dari 13 digit';
             }
             return null;
           },
@@ -679,12 +826,26 @@ class _TambahBukuScreenState extends State<TambahBukuScreen> {
   }
 
   // 6. Tombol Simpan
+
   Widget _tombolSimpan() {
     return ElevatedButton.icon(
-      onPressed: simpanBuku,
-      icon: const Icon(Icons.bookmark_border),
-      label: const Text('Simpan & Tambahkan ke Library'),
-      style: ElevatedButton.styleFrom(shape: const StadiumBorder()),
+      onPressed: _isSaving ? null : simpanBuku,
+      icon: _isSaving
+          ? const SizedBox(
+        width: 18,
+        height: 18,
+        child: CircularProgressIndicator(
+          strokeWidth: 2,
+          color: Colors.white,
+        ),
+      )
+          : const Icon(Icons.bookmark_border),
+      label: Text(
+        _isSaving ? 'Menyimpan Buku...' : 'Simpan & Tambahkan ke Library',
+      ),
+      style: ElevatedButton.styleFrom(
+        shape: const StadiumBorder(),
+      ),
     );
   }
 }
