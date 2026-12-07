@@ -519,13 +519,9 @@ class _StreakCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final now = DateTime.now();
-    final monday = DateTime(
-      now.year,
-      now.month,
-      now.day,
-    ).subtract(Duration(days: now.weekday - 1));
     const dayInitials = ['S', 'S', 'R', 'K', 'J', 'S', 'M'];
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
 
     final activeDates = <String>{};
     if (streakDays != null) {
@@ -536,14 +532,15 @@ class _StreakCard extends StatelessWidget {
       }
     }
 
+    // 7 hari terakhir (6 hari lalu sampai hari ini), sama seperti backend
     final days = List.generate(7, (i) {
-      final date = monday.add(Duration(days: i));
+      final date = today.subtract(Duration(days: 6 - i));
       final fullDate =
           '${date.year.toString().padLeft(4, '0')}-'
           '${date.month.toString().padLeft(2, '0')}-'
           '${date.day.toString().padLeft(2, '0')}';
       return (
-        day: dayInitials[i],
+        day: dayInitials[date.weekday - 1],
         date: date.day.toString(),
         active: activeDates.contains(fullDate),
       );
