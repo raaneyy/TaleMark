@@ -567,7 +567,7 @@ class _StreakCard extends StatelessWidget {
               ),
               const SizedBox(width: 2),
               Text(
-                '$count DAYS STREAK IN THIS WEEK',
+                '$count DAYS STREAK',
                 style: const TextStyle(
                   fontFamily: _kSans,
                   fontSize: 13,
