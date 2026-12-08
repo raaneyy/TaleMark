@@ -143,6 +143,9 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  final GlobalKey<LibraryScreenState> _libraryKey =
+      GlobalKey<LibraryScreenState>();
+
   int _tab = 0;
   int _chip = 0;
   final _chips = const ['All', 'Fiction', 'Philosophy', 'Sci-Fi'];
@@ -169,12 +172,33 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+<<<<<<< HEAD
   void _onAddBook() {
-    _closeMenu();
+=======
+  void _searchBooks(String query) {
+    final searchQuery = query.trim();
+    if (searchQuery.isEmpty) return;
+
+    FocusScope.of(context).unfocus();
+
     Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => BookSearchScreen(query: searchQuery)),
+    );
+  }
+
+  Future<void> _onAddBook() async {
+>>>>>>> cc6b17d6a1332607aeafaacf9e26849c0769ad06
+    _closeMenu();
+
+    final result = await Navigator.push<bool>(
       context,
       MaterialPageRoute(builder: (_) => const TambahBukuScreen()),
     );
+
+    if (result == true) {
+      await _libraryKey.currentState?.refreshBooks();
+    }
   }
 
   void _onSetTimer() {
@@ -312,7 +336,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ),
           // Tab 1–4: halaman lain (bottom nav bawaannya dimatikan)
-          const LibraryScreen(showBottomNav: false),
+          LibraryScreen(key: _libraryKey, showBottomNav: false),
           const FeedPage(),
           const StatsScreen(showBottomNav: false),
           const AccountScreen(showBottomNav: false),

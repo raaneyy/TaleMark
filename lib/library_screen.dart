@@ -1,4 +1,7 @@
 import 'package:material_ui/material_ui.dart';
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+import 'services/auth_services.dart';
 
 import 'book_detail_screen.dart';
 
@@ -173,24 +176,100 @@ final List<BookModel> _allBooks = [
 // ─────────────────────── Library Screen ───────────────────────
 class LibraryScreen extends StatefulWidget {
   final bool showBottomNav;
-  
+
   final ValueChanged<int>? onNavTap;
 
   const LibraryScreen({super.key, this.showBottomNav = true, this.onNavTap});
 
   @override
-  State<LibraryScreen> createState() => _LibraryScreenState();
+  State<LibraryScreen> createState() => LibraryScreenState();
 }
 
-class _LibraryScreenState extends State<LibraryScreen> {
+class LibraryScreenState extends State<LibraryScreen> {
   int _tabIndex = 0;
   int _sortIndex = 0;
 
+  List<BookModel> _apiBooks = [];
+  bool _isLoading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    refreshBooks();
+  }
+
+  Future<void> refreshBooks() async {
+    setState(() {
+      _isLoading = true;
+    });
+
+    try {
+      final token = await AuthService.getToken();
+
+      if (token == null) {
+        debugPrint('Token belum tersedia');
+        return;
+      }
+
+      final response = await http.get(
+        Uri.parse('${AuthService.baseUrl}/user/books'),
+        headers: {
+          'Accept': 'application/json',
+          'Authorization': 'Bearer $token',
+        },
+      );
+
+      if (response.statusCode == 200) {
+        final result = jsonDecode(response.body);
+        final List<dynamic> books = result['data'];
+
+        final loadedBooks = books.map((item) {
+          final book = item['book'];
+          final totalPages = (item['total_pages'] ?? 0) as int;
+          final currentPage = (item['current_page'] ?? 0) as int;
+
+          return BookModel(
+            title: book['judul'] ?? 'Tanpa Judul',
+            author: book['penulis'] ?? 'Tidak diketahui',
+            genre: book['kategori'] ?? 'Uncategorized',
+            coverTopColor: const Color(0xFF4FB4D8),
+            coverBottomColor: const Color(0xFFBEE6F2),
+            progress: totalPages > 0
+                ? (currentPage / totalPages).clamp(0.0, 1.0)
+                : 0.0,
+            totalPages: totalPages,
+            currentPage: currentPage,
+            rating: 0.0,
+            description: '',
+          );
+        }).toList();
+
+        if (!mounted) return;
+
+        setState(() {
+          _apiBooks = loadedBooks;
+        });
+      } else {
+        debugPrint('Gagal mengambil buku: ${response.body}');
+      }
+    } catch (e) {
+      debugPrint('Error mengambil buku: $e');
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
+    }
+  }
+
   List<BookModel> get _gridBooks {
-    final list = _allBooks.toList();
+    final list = [..._allBooks, ..._apiBooks];
+
     if (_sortIndex == 1) {
       list.sort((a, b) => b.rating.compareTo(a.rating));
     }
+
     return list;
   }
 
