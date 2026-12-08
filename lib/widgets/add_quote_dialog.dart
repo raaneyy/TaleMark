@@ -1,22 +1,60 @@
 import 'dart:ui';
+
 import 'package:flutter/material.dart';
 
-/// Menampilkan popup dialog untuk menambah kutipan (quote) baru dengan desain konsisten TaleMark.
 Future<String?> showAddQuoteDialog(
   BuildContext context, {
   String? initialQuote,
-}) async {
-  final quoteCtrl = TextEditingController(text: initialQuote ?? '');
-
-  const kInk = Color(0xFF111111);
-  const kMuted = Color(0xFF6B6B70);
-  const kChip = Color(0xFFF7F7F8);
-  const kBorder = Color(0xFFE5E5EA);
-
-  final result = await showDialog<String>(
+}) {
+  return showDialog<String>(
     context: context,
     barrierColor: Colors.black38,
-    builder: (ctx) => BackdropFilter(
+    builder: (ctx) => _AddQuoteDialog(initialQuote: initialQuote),
+  ).then((result) {
+    if (result != null && result.isNotEmpty && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Kutipan berhasil disimpan!'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+    return result;
+  });
+}
+
+class _AddQuoteDialog extends StatefulWidget {
+  final String? initialQuote;
+
+  const _AddQuoteDialog({this.initialQuote});
+
+  @override
+  State<_AddQuoteDialog> createState() => _AddQuoteDialogState();
+}
+
+class _AddQuoteDialogState extends State<_AddQuoteDialog> {
+  static const kInk = Color(0xFF111111);
+  static const kMuted = Color(0xFF6B6B70);
+  static const kChip = Color(0xFFF7F7F8);
+  static const kBorder = Color(0xFFE5E5EA);
+
+  late final TextEditingController _quoteCtrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _quoteCtrl = TextEditingController(text: widget.initialQuote ?? '');
+  }
+
+  @override
+  void dispose() {
+    _quoteCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return BackdropFilter(
       filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
       child: Dialog(
         backgroundColor: Colors.white,
@@ -28,7 +66,6 @@ Future<String?> showAddQuoteDialog(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Header popup
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -48,7 +85,7 @@ Future<String?> showAddQuoteDialog(
                     ],
                   ),
                   IconButton(
-                    onPressed: () => Navigator.pop(ctx),
+                    onPressed: () => Navigator.pop(context),
                     icon: const Icon(Icons.close, size: 20, color: kMuted),
                     padding: EdgeInsets.zero,
                     constraints: const BoxConstraints(),
@@ -57,17 +94,18 @@ Future<String?> showAddQuoteDialog(
                 ],
               ),
               const SizedBox(height: 16),
-
-              // Input teks kutipan
               Container(
                 decoration: BoxDecoration(
                   color: kChip,
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(color: kBorder),
                 ),
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
                 child: TextField(
-                  controller: quoteCtrl,
+                  controller: _quoteCtrl,
                   autofocus: true,
                   minLines: 4,
                   maxLines: 7,
@@ -93,13 +131,11 @@ Future<String?> showAddQuoteDialog(
                 ),
               ),
               const SizedBox(height: 20),
-
-              // Tombol Batal & Simpan
               Row(
                 children: [
                   Expanded(
                     child: OutlinedButton(
-                      onPressed: () => Navigator.pop(ctx),
+                      onPressed: () => Navigator.pop(context),
                       style: OutlinedButton.styleFrom(
                         padding: const EdgeInsets.symmetric(vertical: 13),
                         side: const BorderSide(color: Color(0xFFD1D1D6)),
@@ -121,9 +157,9 @@ Future<String?> showAddQuoteDialog(
                   Expanded(
                     child: ElevatedButton(
                       onPressed: () {
-                        final text = quoteCtrl.text.trim();
+                        final text = _quoteCtrl.text.trim();
                         if (text.isEmpty) return;
-                        Navigator.pop(ctx, text);
+                        Navigator.pop(context, text);
                       },
                       style: ElevatedButton.styleFrom(
                         backgroundColor: kInk,
@@ -149,21 +185,6 @@ Future<String?> showAddQuoteDialog(
           ),
         ),
       ),
-    ),
-  );
-
-  quoteCtrl.dispose();
-
-  if (result != null && result.isNotEmpty) {
-    if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Kutipan berhasil disimpan!'),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-    }
+    );
   }
-
-  return result;
 }
