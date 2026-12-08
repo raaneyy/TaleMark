@@ -1,10 +1,77 @@
 import 'dart:convert';
+import 'dart:io';
 import 'package:http/http.dart' as http;
 import 'auth_services.dart';
 
 typedef JsonMap = Map<String, dynamic>;
 
 class BookService {
+  /// Searches the backend's Open Library proxy using the complete query.
+  static Future<JsonMap> searchBooks(String query) =>
+      _searchBooks(parameter: 'q', value: query);
+
+  /// Looks up a scanned ISBN through the same backend Open Library proxy.
+  static Future<JsonMap> searchBookByIsbn(String isbn) =>
+      _searchBooks(parameter: 'isbn', value: isbn);
+
+  static Future<JsonMap> _searchBooks({
+    required String parameter,
+    required String value,
+  }) async {
+    try {
+      final uri = Uri.parse('${AuthService.baseUrl}/books/search')
+          .replace(queryParameters: {parameter: value.trim()});
+      final response = await http
+          .get(uri, headers: {'Accept': 'application/json'})
+          .timeout(const Duration(seconds: 10));
+      final body = jsonDecode(response.body) as JsonMap;
+
+      if (response.statusCode == 200 && body['success'] == true) {
+        final rawList = (body['data'] as List<dynamic>?) ?? [];
+        final pagination = body['pagination'];
+        final books = rawList.map((raw) {
+          final book = JsonMap.from(raw as Map);
+          final authors = book['authors'] ?? book['author_name'];
+          final isbns = book['isbn'];
+
+          return <String, dynamic>{
+            'book_name': book['title'] ?? book['book_name'] ?? 'Tanpa Judul',
+            'author': authors is List
+                ? authors.join(', ')
+                : (authors ?? 'Penulis Tidak Diketahui').toString(),
+            'genre': book['genre'] ?? 'Buku',
+            'tahun': book['first_publish_year'] ?? book['tahun'],
+            'cover_url': book['cover_url'],
+            'isbn': isbns is List && isbns.isNotEmpty ? isbns.first : isbns,
+            'page': book['number_of_pages_median'] ?? book['page'],
+            'rating': book['rating'] ?? 0,
+          };
+        }).toList();
+
+        return {
+          'success': true,
+          'total': pagination is Map
+              ? pagination['total'] ?? body['total'] ?? books.length
+              : body['total'] ?? books.length,
+          'data': books,
+        };
+      }
+
+      return {
+        'success': false,
+        'status_code': response.statusCode,
+        'message': body['message'] ?? 'Gagal mencari buku.',
+        'data': <JsonMap>[],
+      };
+    } catch (e) {
+      return {
+        'success': false,
+        'message': 'Tidak dapat mencari buku: $e',
+        'data': <JsonMap>[],
+      };
+    }
+  }
+
   /// F009: Mengambil daftar buku dari Laravel dengan filter genre, negara, tahun, dan pencarian
   static Future<JsonMap> getBooks({
     String? genre,
@@ -316,4 +383,192 @@ class BookService {
       return {'success': false, 'message': 'Tidak dapat terhubung ke server: $e'};
     }
   }
+
+  // Sesuaikan dengan route LibraryBookController di routes/api.php
+static const libraryPath = '/library-books';
+
+static Future<Map<String, String>?> _authHeaders() async {
+  final token = await AuthService.getToken();
+  if (token == null || token.isEmpty) return null;
+  return {
+    'Accept': 'application/json',
+    'Content-Type': 'application/json',
+    'Authorization': 'Bearer $token',
+  };
+}
+
+static Future<JsonMap> getLibrary() async {
+  try {
+    final headers = await _authHeaders();
+    if (headers == null) {
+      return {'success': false, 'message': 'Silakan login terlebih dahulu.'};
+    }
+    final res = await http
+        .get(Uri.parse('${AuthService.baseUrl}$libraryPath?per_page=100'),
+            headers: headers)
+        .timeout(const Duration(seconds: 10));
+    final body = jsonDecode(res.body) as JsonMap;
+    if (res.statusCode == 200 && body['success'] == true) return body;
+    return {'success': false, 'message': body['message'] ?? 'Gagal memuat library.'};
+  } catch (e) {
+    return {'success': false, 'message': 'Tidak dapat terhubung ke server: $e'};
+  }
+}
+
+static Future<bool> setLibraryFavorite(int id, bool value) async {
+  try {
+    final headers = await _authHeaders();
+    if (headers == null) return false;
+    final res = await http
+        .patch(Uri.parse('${AuthService.baseUrl}$libraryPath/$id'),
+            headers: headers, body: jsonEncode({'is_favorite': value}))
+        .timeout(const Duration(seconds: 10));
+    return res.statusCode == 200;
+  } catch (_) {
+    return false;
+  }
+}
+
+static Future<JsonMap> addBookToLibrary({
+  required String title,
+  required String author,
+  String? isbn,
+  String? publisher,
+  int? publicationYear,
+  int? totalPages,
+  String? language,
+  List<String>? genres,
+  String status = 'Sedang Dibaca',
+  double? rating,
+  String? description,
+  String? coverUrl,
+  File? coverImage,
+}) async {
+  try {
+    final token = await AuthService.getToken();
+    if (token == null || token.isEmpty) {
+      return {
+        'success': false,
+        'unauthorized': true,
+        'message': 'Silakan login terlebih dahulu untuk menambahkan buku.',
+      };
+    }
+
+    final uri = Uri.parse('${AuthService.baseUrl}$libraryPath');
+    late http.Response res;
+
+    if (coverImage != null) {
+      final req = http.MultipartRequest('POST', uri)
+        ..headers['Accept'] = 'application/json'
+        ..headers['Authorization'] = 'Bearer $token'
+        ..fields['title'] = title
+        ..fields['author'] = author
+        ..fields['status'] = status;
+
+      if (isbn != null && isbn.trim().isNotEmpty) {
+        req.fields['isbn'] = isbn.trim();
+      }
+      if (publisher != null && publisher.trim().isNotEmpty) {
+        req.fields['publisher'] = publisher.trim();
+      }
+      if (publicationYear != null) {
+        req.fields['publication_year'] = '$publicationYear';
+      }
+      if (totalPages != null) {
+        req.fields['total_pages'] = '$totalPages';
+      }
+      if (language != null && language.trim().isNotEmpty) {
+        req.fields['language'] = language.trim();
+      }
+      if (genres != null && genres.isNotEmpty) {
+        for (int i = 0; i < genres.length; i++) {
+          req.fields['genres[$i]'] = genres[i];
+        }
+      }
+      if (rating != null && rating > 0) {
+        req.fields['rating'] = '$rating';
+      }
+      if (description != null && description.trim().isNotEmpty) {
+        req.fields['description'] = description.trim();
+      }
+      req.files.add(
+        await http.MultipartFile.fromPath('cover_image', coverImage.path),
+      );
+
+      final streamed = await req.send().timeout(const Duration(seconds: 20));
+      res = await http.Response.fromStream(streamed);
+    } else {
+      final payload = <String, dynamic>{
+        'title': title,
+        'author': author,
+        'status': status,
+      };
+      if (isbn != null && isbn.trim().isNotEmpty) {
+        payload['isbn'] = isbn.trim();
+      }
+      if (publisher != null && publisher.trim().isNotEmpty) {
+        payload['publisher'] = publisher.trim();
+      }
+      if (publicationYear != null) {
+        payload['publication_year'] = publicationYear;
+      }
+      if (totalPages != null) {
+        payload['total_pages'] = totalPages;
+      }
+      if (language != null && language.trim().isNotEmpty) {
+        payload['language'] = language.trim();
+      }
+      if (genres != null && genres.isNotEmpty) {
+        payload['genres'] = genres;
+      }
+      if (rating != null && rating > 0) {
+        payload['rating'] = rating;
+      }
+      if (description != null && description.trim().isNotEmpty) {
+        payload['description'] = description.trim();
+      }
+      if (coverUrl != null && coverUrl.trim().isNotEmpty) {
+        payload['cover_url'] = coverUrl.trim();
+      }
+
+      res = await http
+          .post(
+            uri,
+            headers: {
+              'Accept': 'application/json',
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer $token',
+            },
+            body: jsonEncode(payload),
+          )
+          .timeout(const Duration(seconds: 15));
+    }
+
+    final body = jsonDecode(res.body) as JsonMap;
+    if ((res.statusCode == 200 || res.statusCode == 201) &&
+        body['success'] == true) {
+      return {
+        'success': true,
+        'message': body['message'] ?? 'Buku berhasil ditambahkan ke library.',
+        'data': body['data'],
+      };
+    }
+
+    String message = body['message']?.toString() ?? 'Gagal menambahkan buku.';
+    final errors = body['errors'];
+    if (errors is Map && errors.isNotEmpty) {
+      final first = errors.values.first;
+      if (first is List && first.isNotEmpty) {
+        message = first.first.toString();
+      }
+    }
+
+    return {'success': false, 'message': message};
+  } catch (e) {
+    return {
+      'success': false,
+      'message': 'Tidak dapat terhubung ke server: $e',
+    };
+  }
+}
 }

@@ -185,6 +185,8 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  final GlobalKey<LibraryScreenState> _libraryKey =
+      GlobalKey<LibraryScreenState>();
   int _tab = 0;
 
   // ── state F009: Filter Buku (Genre, Negara, Tahun) & Pencarian ──
@@ -196,8 +198,10 @@ class _HomeScreenState extends State<HomeScreen> {
   String _selectedCountry = 'All';
   String _selectedYear = 'All';
   String _searchQuery = '';
+  final TextEditingController _searchController = TextEditingController();
 
   List<Book> _apiBooks = [];
+  int _bookTotal = 0;
   bool _isLoadingBooks = true;
   String? _errorMessage;
 
@@ -209,6 +213,12 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     _loadFilterOptions();
     _fetchBooks();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 
   bool get _hasActiveFilter =>
@@ -247,27 +257,37 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  Future<void> _fetchBooks() async {
+  Future<void> _fetchBooks({String? search}) async {
+    final query = search ?? _searchQuery;
     setState(() {
       _isLoadingBooks = true;
       _errorMessage = null;
     });
 
-    final res = await BookService.getBooks(
-      genre: _selectedGenre,
-      country: _selectedCountry,
-      year: _selectedYear,
-      search: _searchQuery,
-    );
+    final hasAdvancedFilter =
+        _selectedGenre != 'All' ||
+        _selectedCountry != 'All' ||
+        _selectedYear != 'All';
+    final res = query.trim().isNotEmpty && !hasAdvancedFilter
+        ? await BookService.searchBooks(query)
+        : await BookService.getBooks(
+            genre: _selectedGenre,
+            country: _selectedCountry,
+            year: _selectedYear,
+            search: query,
+          );
 
     if (!mounted) return;
 
     if (res['success'] == true) {
       final rawList = List<Map<String, dynamic>>.from(
-  res['data'] ?? [],
-);
+        res['data'] ?? [],
+      );
+      final total =
+          int.tryParse(res['total']?.toString() ?? '') ?? rawList.length;
       setState(() {
         _apiBooks = rawList.map((e) => Book.fromJson(e)).toList();
+        _bookTotal = total;
         _isLoadingBooks = false;
       });
     } else {
@@ -279,6 +299,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _resetFilters() {
+    _searchController.clear();
     setState(() {
       _selectedGenre = 'All';
       _selectedCountry = 'All';
@@ -521,12 +542,57 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  void _onAddBook() {
+  Future<void> _onAddBook() async {
     _closeMenu();
-    Navigator.push(
+    final added = await Navigator.push<bool>(
       context,
       MaterialPageRoute(builder: (_) => const TambahBukuScreen()),
     );
+    if (added == true) {
+      _libraryKey.currentState?.refresh();
+    }
+  }
+
+  Future<void> _addBookToLibrary(Book book) async {
+    final genres = book.genre
+        .split(RegExp(r'[,·]'))
+        .map((g) => g.trim())
+        .where((g) => g.isNotEmpty)
+        .toList();
+
+    final res = await BookService.addBookToLibrary(
+      title: book.title,
+      author: book.author,
+      publicationYear: int.tryParse(book.year ?? ''),
+      totalPages: book.pages,
+      genres: genres,
+      status: 'Akan Dibaca (TBR)',
+      rating: book.rating,
+      coverUrl: book.coverUrl,
+    );
+
+    if (!mounted) return;
+    if (res['success'] == true) {
+      _libraryKey.currentState?.refresh();
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text('"${book.title}" ditambahkan ke Library'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+    } else {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text('${res['message'] ?? 'Gagal menambahkan buku.'}'),
+            backgroundColor: Colors.red.shade800,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+    }
   }
 
   void _onSetTimer() {
@@ -622,10 +688,12 @@ class _HomeScreenState extends State<HomeScreen> {
                     children: [
                       const TaleMarkHeader(),
                       _SearchBar(
+                        controller: _searchController,
                         onScan: _openScanner,
-                        onSubmitted: (val) {
-                          setState(() => _searchQuery = val);
-                          _fetchBooks();
+                        onSubmitted: (_) {
+                          final query = _searchController.text.trim();
+                          setState(() => _searchQuery = query);
+                          _fetchBooks(search: query);
                         },
                       ),
                       const SizedBox(height: 10),
@@ -637,7 +705,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         _buildActiveFilterBanner(),
                         const SizedBox(height: 10),
                         _buildCatalogSection(
-                          title: 'Hasil Filter (${_apiBooks.length} buku)',
+                          title: 'Hasil Pencarian ($_bookTotal buku)',
                           books: _apiBooks,
                           isFiltered: true,
                         ),
@@ -679,7 +747,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ),
           // Tab 1–4
-          const LibraryScreen(showBottomNav: false),
+          LibraryScreen(key: _libraryKey, showBottomNav: false),
           const FeedPage(),
           const StatsScreen(showBottomNav: false),
           const AccountScreen(showBottomNav: false),
@@ -713,6 +781,9 @@ class _HomeScreenState extends State<HomeScreen> {
             _tab = i;
             _menuOpen = false;
           });
+          if (i == 1) {
+            _libraryKey.currentState?.refresh();
+          }
         },
         backgroundColor: kBg,
         indicatorColor: kChip,
@@ -894,7 +965,11 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           )
         else
-          for (final b in books) _TrendingTile(book: b),
+          for (final b in books)
+            _TrendingTile(
+              book: b,
+              onAddToLibrary: () => _addBookToLibrary(b),
+            ),
       ],
     );
   }
@@ -990,7 +1065,8 @@ void _showHomeNotifications(BuildContext context) =>
 class _SearchBar extends StatelessWidget {
   final VoidCallback? onScan;
   final ValueChanged<String>? onSubmitted;
-  const _SearchBar({this.onScan, this.onSubmitted});
+  final TextEditingController? controller;
+  const _SearchBar({this.onScan, this.onSubmitted, this.controller});
 
   @override
   Widget build(BuildContext context) {
@@ -1016,6 +1092,7 @@ class _SearchBar extends StatelessWidget {
             const SizedBox(width: 8),
             Expanded(
               child: TextField(
+                controller: controller,
                 style: const TextStyle(fontSize: 13),
                 textInputAction: TextInputAction.search,
                 onSubmitted: onSubmitted,
@@ -1535,10 +1612,15 @@ class _AffinityCard extends StatelessWidget {
 
 class _TrendingTile extends StatelessWidget {
   final Book book;
-  const _TrendingTile({required this.book});
+  final VoidCallback? onAddToLibrary;
+  const _TrendingTile({required this.book, this.onAddToLibrary});
 
   @override
   Widget build(BuildContext context) {
+    final detail = book.pages != null && book.pages! > 0
+        ? '${book.pages} pages'
+        : book.year ?? '-';
+
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
       child: Container(
@@ -1599,7 +1681,7 @@ class _TrendingTile extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '${book.author} · ${book.pages} pages',
+                      '${book.author} · $detail',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(color: kMuted, fontSize: 11),
@@ -1622,7 +1704,7 @@ class _TrendingTile extends StatelessWidget {
                         SizedBox(
                           height: 30,
                           child: FilledButton.tonalIcon(
-                            onPressed: () {},
+                            onPressed: onAddToLibrary,
                             icon: const Icon(
                               Icons.bookmark_add_outlined,
                               size: 14,

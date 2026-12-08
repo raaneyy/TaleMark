@@ -61,6 +61,8 @@ class BookModel {
   final String description;
   final bool isFavorite;
   final bool isArchivePick;
+  final int? libraryId;
+  final String? status;
 
   /// Path gambar cover (opsional). Kalau null / gagal dimuat,
   /// cover otomatis memakai gradient dari dua warna di atas.
@@ -88,6 +90,8 @@ class BookModel {
     required this.description,
     this.isFavorite = false,
     this.isArchivePick = false,
+    this.libraryId,
+    this.status,
     this.coverAsset,
     this.coverUrl,
     this.subGenres,
@@ -100,6 +104,8 @@ class BookModel {
   BookModel copyWith({bool? isFavorite}) {
     return BookModel(
       idBuku: idBuku,
+      libraryId: libraryId,
+      status: status,
       title: title,
       author: author,
       genre: genre,
@@ -122,45 +128,32 @@ class BookModel {
     );
   }
 
-  factory BookModel.fromApiJson(
-    JsonMap json, {
-    bool isFavorite = false,
-  }) {
-    final title = (json['book_name'] ?? 'Tanpa Judul').toString();
-    final colors = _resolveCoverGradient(title);
+  factory BookModel.fromLibraryJson(JsonMap json, {bool? isFavorite}) {
+  final title = '${json['title'] ?? 'Tanpa Judul'}';
+  final colors = _resolveCoverGradient(title);
+  int toInt(dynamic v) => int.tryParse('$v') ?? 0;
 
-    final rawRating = json['rating'];
-    final parsedRating = rawRating is num
-        ? rawRating.toDouble()
-        : double.tryParse(rawRating?.toString() ?? '0') ?? 0.0;
-
-    final rawPage = json['page'];
-    final parsedPage = rawPage is int
-        ? rawPage
-        : int.tryParse(rawPage?.toString() ?? '0') ?? 0;
-
-    final parsedYear = int.tryParse(json['tahun']?.toString() ?? '');
-
-    return BookModel(
-      idBuku: json['id_buku'] is int
-          ? json['id_buku'] as int
-          : int.tryParse(json['id_buku']?.toString() ?? ''),
-      title: title,
-      author: (json['author'] ?? 'Penulis Tidak Diketahui').toString(),
-      genre: (json['genre'] ?? '-').toString(),
-      coverTopColor: colors.$1,
-      coverBottomColor: colors.$2,
-      progress: 0.0,
-      totalPages: parsedPage,
-      currentPage: 0,
-      rating: parsedRating,
-      description: (json['synopsis'] ?? '').toString(),
-      isFavorite: isFavorite,
-      coverAsset: _resolveLocalCoverAsset(title),
-      coverUrl: json['cover_url']?.toString(),
-      year: parsedYear,
-    );
-  }
+  return BookModel(
+    libraryId: toInt(json['id']),
+    status: json['status']?.toString(),
+    title: title,
+    author: '${json['author'] ?? '-'}',
+    genre: '${json['genre'] ?? ''}',
+    coverTopColor: colors.$1,
+    coverBottomColor: colors.$2,
+    coverAsset: _resolveLocalCoverAsset(title),
+    coverUrl: json['cover_url']?.toString(),
+    progress: double.tryParse('${json['progress']}') ?? 0,
+    totalPages: toInt(json['total_pages']),
+    currentPage: toInt(json['current_page']),
+    rating: double.tryParse('${json['rating']}') ?? 0,
+    description: '${json['description'] ?? ''}',
+    year: int.tryParse('${json['year']}'),
+    format: json['format']?.toString(),
+    isFavorite:
+      isFavorite ?? json['is_favorite'] == true || json['is_favorite'] == 1,
+  );
+}
 }
 
 /// Kutipan / marginalia yang disimpan pembaca.
@@ -171,106 +164,6 @@ class BookQuote {
   const BookQuote({required this.label, required this.text});
 }
 
-const _hujanQuotes = [
-  BookQuote(
-    label: 'ENDING',
-    text:
-        'Bukan seberapa lama umat manusia bisa bertahan hidup sebagai ukuran kebahagiaan, tapi seberapa besar kemampuan mereka memeluk erat-erat semua hal menyakitkan yang mereka alami.',
-  ),
-  BookQuote(
-    label: 'CONTOH',
-    text: 'Contoh kutipan kedua. Ganti dengan kutipan favoritmu.',
-  ),
-  BookQuote(
-    label: 'CONTOH',
-    text: 'Contoh kutipan ketiga. Tekan "New Quote" untuk menambah sendiri.',
-  ),
-];
-
-// ─────────────────────── Dummy data (Cadangan jika offline) ───────────────────────
-final List<BookModel> _allBooks = [
-  const BookModel(
-    title: 'Hujan',
-    author: 'Tere Liye',
-    genre: 'History',
-    coverTopColor: Color(0xFF4FB4D8),
-    coverBottomColor: Color(0xFFBEE6F2),
-    coverAsset: 'assets/images/hujan.jpeg',
-    progress: 0.24,
-    totalPages: 320,
-    currentPage: 77,
-    rating: 5.0,
-    description:
-        'Novel tentang persahabatan, harapan, dan kenangan masa lalu yang tak bisa dilupakan.',
-    isFavorite: true,
-    isArchivePick: true,
-    subGenres: 'Fiksi Ilmiah, Distopia, Romance',
-    year: 2016,
-    format: 'Novella',
-    readers: 1240,
-    quotes: _hujanQuotes,
-  ),
-  const BookModel(
-    title: 'Aldebaran',
-    author: 'Tere Liye',
-    genre: 'Essays',
-    coverTopColor: Color(0xFF3F8F78),
-    coverBottomColor: Color(0xFF16402F),
-    coverAsset: 'assets/images/aldebaran.jpeg',
-    progress: 0.0,
-    totalPages: 400,
-    currentPage: 0,
-    rating: 4.9,
-    description: 'Petualangan epik di negeri yang penuh misteri dan sihir.',
-    isFavorite: true,
-  ),
-  const BookModel(
-    title: 'Bumi Manusia',
-    author: 'Pramoedya Ananta Toer',
-    genre: 'Historical Fiction',
-    coverTopColor: Color(0xFFBFAE8F),
-    coverBottomColor: Color(0xFF7A5C3B),
-    coverAsset: 'assets/images/bumi_manusia.jpg',
-    progress: 0.5,
-    totalPages: 500,
-    currentPage: 250,
-    rating: 4.8,
-    description:
-        'Kisah tentang perjuangan dan cinta di masa kolonial Belanda.',
-    isFavorite: false,
-  ),
-  const BookModel(
-    title: 'A Brief History of Time',
-    author: 'Stephen Hawking',
-    genre: 'Science',
-    coverTopColor: Color(0xFF1E1E1E),
-    coverBottomColor: Color(0xFF4B4B4B),
-    coverAsset: 'assets/images/brief_history_of_time.jpg',
-    progress: 0.75,
-    totalPages: 256,
-    currentPage: 192,
-    rating: 4.7,
-    description:
-        'Penjelasan tentang alam semesta, waktu, dan teori relativitas dengan cara yang mudah dipahami.',
-    isFavorite: true,
-  ),
-  const BookModel(
-    title: 'Sapiens: A Brief History of Humankind',
-    author: 'Yuval Noah Harari',
-    genre: 'History',
-    coverTopColor: Color(0xFF8B4513),
-    coverBottomColor: Color(0xFFA0522D),
-    coverAsset: 'assets/images/sapiens.jpg',
-    progress: 0.0,
-    totalPages: 400,
-    currentPage: 0,
-    rating: 4.6,
-    description:
-        'Perjalanan menarik melalui sejarah umat manusia dari zaman prasejarah hingga kini.',
-    isFavorite: false,
-  ),
-];
-
 // ─────────────────────── Library Screen ───────────────────────
 class LibraryScreen extends StatefulWidget {
   final bool showBottomNav;
@@ -279,146 +172,132 @@ class LibraryScreen extends StatefulWidget {
   const LibraryScreen({super.key, this.showBottomNav = true, this.onNavTap});
 
   @override
-  State<LibraryScreen> createState() => _LibraryScreenState();
+  State<LibraryScreen> createState() => LibraryScreenState();
 }
 
-class _LibraryScreenState extends State<LibraryScreen> {
+class LibraryScreenState extends State<LibraryScreen> {
+  Future<void> refresh() => _loadLibrary();
   int _tabIndex = 0;
   int _sortIndex = 0;
-
-  List<BookModel> _books = List<BookModel>.of(_allBooks);
+  List<BookModel> _books = [];
   bool _isLoading = false;
+
+  final _searchCtrl = TextEditingController();
+  bool _showSearch = false;
+  String _query = '';
+  String _genre = 'All';
+  String _year = 'All';
 
   @override
   void initState() {
     super.initState();
-    _loadLibraryAndFavorites();
+    _loadLibrary();
   }
 
-  Future<void> _loadLibraryAndFavorites() async {
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  void _showMessage(String text) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  Future<void> _loadLibrary() async {
     setState(() => _isLoading = true);
-
-    final booksRes = await BookService.getBooks();
-    final favRes = await BookService.getFavorites();
-
+    final res = await BookService.getLibrary();
     if (!mounted) return;
-
-    final favIds = Set<int>.from(
-      (favRes['favorite_ids'] as List<int>?) ?? <int>[],
-    );
-
-    if (booksRes['success'] == true) {
-      final rawBooks = List<JsonMap>.from(
-        booksRes['data'] ?? <JsonMap>[],
-      );
-      if (rawBooks.isNotEmpty) {
-        setState(() {
-          _books = rawBooks.map((item) {
-            final id = item['id_buku'] is int
-                ? item['id_buku'] as int
-                : int.tryParse(item['id_buku']?.toString() ?? '');
-            return BookModel.fromApiJson(
-              item,
-              isFavorite: id != null && favIds.contains(id),
-            );
-          }).toList();
-          _isLoading = false;
-        });
-        return;
+    setState(() {
+      _isLoading = false;
+      if (res['success'] == true) {
+        _books = (res['data'] as List)
+            .map((e) => BookModel.fromLibraryJson(JsonMap.from(e as Map)))
+            .toList();
       }
-    }
-
-    setState(() => _isLoading = false);
+    });
+    if (res['success'] != true) _showMessage('${res['message']}');
   }
 
-  Future<void> _handleToggleFavorite(BookModel book) async {
-    if (book.idBuku == null) {
-      setState(() {
-        _books = _books
-            .map(
-              (b) => b.title == book.title
-                  ? b.copyWith(isFavorite: !b.isFavorite)
-                  : b,
-            )
-            .toList();
-      });
-      return;
-    }
-
-    final res = await BookService.toggleFavorite(book.idBuku!);
+  Future<void> _setFavorite(BookModel book, bool value) async {
+    if (book.libraryId == null) return;
+    final ok = await BookService.setLibraryFavorite(book.libraryId!, value);
     if (!mounted) return;
-
-    if (res['success'] == true) {
-      final newState = res['is_favorite'] == true;
-      setState(() {
-        _books = _books
-            .map(
-              (b) => b.idBuku == book.idBuku
-                  ? b.copyWith(isFavorite: newState)
-                  : b,
-            )
-            .toList();
-      });
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(
-              res['message']?.toString() ?? 'Status favorit diperbarui.',
-            ),
-          ),
-        );
-    } else {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(
-              res['message']?.toString() ?? 'Gagal memperbarui favorit.',
-            ),
-          ),
-        );
-    }
+    if (!ok) _showMessage('Gagal memperbarui favorit.');
+    await _loadLibrary();
   }
 
   void _openBookDetail(BookModel book) {
     Navigator.of(context).push(
-      PageRouteBuilder(
-        pageBuilder: (context, animation, secondaryAnimation) =>
-            BookDetailScreen(
-              book: book,
-              onFavoriteChanged: (newFav) {
-                if (!mounted) return;
-                setState(() {
-                  _books = _books.map((b) {
-                    if (book.idBuku != null && b.idBuku == book.idBuku) {
-                      return b.copyWith(isFavorite: newFav);
-                    }
-                    if (book.idBuku == null && b.title == book.title) {
-                      return b.copyWith(isFavorite: newFav);
-                    }
-                    return b;
-                  }).toList();
-                });
-              },
-            ),
-        transitionsBuilder: (context, animation, secondaryAnimation, child) =>
-            FadeTransition(opacity: animation, child: child),
-        transitionDuration: const Duration(milliseconds: 280),
+      MaterialPageRoute(
+        builder: (_) => BookDetailScreen(
+          book: book,
+          onFavoriteChanged: (newFav) => _setFavorite(book, newFav),
+        ),
       ),
     );
   }
 
-  List<BookModel> get _gridBooks {
-    final list = _books.toList();
-    if (_sortIndex == 1) {
-      list.sort((a, b) => b.rating.compareTo(a.rating));
-    }
-    return list;
+  // ── Pencarian & filter ──
+  bool get _isFiltering =>
+      _query.trim().isNotEmpty || _genre != 'All' || _year != 'All';
+
+  List<String> _splitGenre(String genre) => genre
+      .split(',')
+      .map((g) => g.trim())
+      .where((g) => g.isNotEmpty)
+      .toList();
+
+  List<String> get _genreOptions {
+    final set = <String>{
+      if (_genre != 'All') _genre,
+      for (final b in _books) ..._splitGenre(b.genre),
+    };
+    return ['All', ...set.toList()..sort()];
   }
 
-  List<BookModel> get _favoriteBooks =>
-      _books.where((b) => b.isFavorite).toList();
+  List<String> get _yearOptions {
+    final set = <String>{
+      if (_year != 'All') _year,
+      for (final b in _books)
+        if (b.year != null) '${b.year}',
+    };
+    return ['All', ...set.toList()..sort((a, b) => b.compareTo(a))];
+  }
+
+  bool _matches(BookModel b) {
+    final q = _query.trim().toLowerCase();
+    return (q.isEmpty ||
+            b.title.toLowerCase().contains(q) ||
+            b.author.toLowerCase().contains(q) ||
+            b.genre.toLowerCase().contains(q)) &&
+        (_genre == 'All' || _splitGenre(b.genre).contains(_genre)) &&
+        (_year == 'All' || '${b.year}' == _year);
+  }
+
+  void _resetFilter() {
+    _searchCtrl.clear();
+    setState(() {
+      _query = '';
+      _genre = 'All';
+      _year = 'All';
+    });
+  }
+
+  int _tabOf(BookModel b) => switch (b.status) {
+        'Sedang Dibaca' => 0,
+        'Sudah Selesai' => 1,
+        _ => 2,
+      };
+
+  List<BookModel> get _gridBooks {
+    final list =
+        _books.where((b) => _tabOf(b) == _tabIndex && _matches(b)).toList();
+    if (_sortIndex == 1) list.sort((a, b) => b.rating.compareTo(a.rating));
+    return list;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -432,13 +311,27 @@ class _LibraryScreenState extends State<LibraryScreen> {
       body: SafeArea(
         bottom: false,
         child: RefreshIndicator(
-          onRefresh: _loadLibraryAndFavorites,
+          onRefresh: _loadLibrary,
           child: CustomScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
             slivers: [
               SliverToBoxAdapter(child: _buildHeader()),
+              if (_showSearch) SliverToBoxAdapter(child: _buildSearchPanel()),
               SliverToBoxAdapter(child: _buildTabs()),
-              SliverToBoxAdapter(child: _buildFavoritesSection()),
+              if (!_isFiltering)
+                SliverToBoxAdapter(child: _buildFavoritesSection()),
               SliverToBoxAdapter(child: _buildSortChips()),
+              if (!_isLoading && gridBooks.isEmpty)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Center(
+                      child: Text(_isFiltering
+                          ? 'Buku tidak ditemukan.'
+                          : 'Belum ada buku di tab ini.'),
+                    ),
+                  ),
+                ),
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
                 sliver: SliverGrid(
@@ -449,11 +342,11 @@ class _LibraryScreenState extends State<LibraryScreen> {
                     mainAxisExtent: 340,
                   ),
                   delegate: SliverChildBuilderDelegate(
-                    (context, index) => _BookGridCard(
-                      book: gridBooks[index],
-                      onTap: () => _openBookDetail(gridBooks[index]),
-                      onToggleFavorite: () =>
-                          _handleToggleFavorite(gridBooks[index]),
+                    (context, i) => _BookGridCard(
+                      book: gridBooks[i],
+                      onTap: () => _openBookDetail(gridBooks[i]),
+                      onToggleFavorite: () => _setFavorite(
+                          gridBooks[i], !gridBooks[i].isFavorite),
                     ),
                     childCount: gridBooks.length,
                   ),
@@ -466,64 +359,117 @@ class _LibraryScreenState extends State<LibraryScreen> {
     );
   }
 
-  // ── Header: logo, judul, "My Library", tombol search ──
   Widget _buildHeader() {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      padding: const EdgeInsets.fromLTRB(20, 52, 20, 16),
+      child: Row(
         children: [
-          const SizedBox(height: 36),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'My Library',
-                      style: TextStyle(
-                        fontFamily: _kSerif,
-                        fontSize: 32,
-                        fontWeight: FontWeight.w500,
-                        color: _kInk,
-                        height: 1.1,
-                      ),
-                    ),
-                  ],
-                ),
+          const Expanded(
+            child: Text(
+              'My Library',
+              style: TextStyle(
+                fontFamily: _kSerif,
+                fontSize: 32,
+                fontWeight: FontWeight.w500,
+                color: _kInk,
               ),
-              if (_isLoading)
-                const Padding(
-                  padding: EdgeInsets.only(right: 12, bottom: 8),
-                  child: SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
-                ),
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: _kTrack,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: const Icon(Icons.search_rounded, size: 20, color: _kInk),
-              ),
-            ],
+            ),
           ),
-          const SizedBox(height: 16),
+          if (_isLoading)
+            const Padding(
+              padding: EdgeInsets.only(right: 12),
+              child: SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+            ),
+          IconButton(
+            onPressed: () {
+              if (_showSearch) _resetFilter();
+              setState(() => _showSearch = !_showSearch);
+            },
+            style: IconButton.styleFrom(backgroundColor: _kTrack),
+            icon: Icon(
+              _showSearch ? Icons.close_rounded : Icons.search_rounded,
+              size: 20,
+              color: _kInk,
+            ),
+          ),
         ],
       ),
     );
   }
 
-  // ── Tab segmented: Currently Reading / Read / Want to Read ──
-  Widget _buildTabs() {
-    const tabs = [('Currently Reading', 2), ('Read', 28), ('Want to Read', 12)];
+  Widget _buildSearchPanel() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+      child: Column(
+        children: [
+          TextField(
+            controller: _searchCtrl,
+            onChanged: (v) => setState(() => _query = v),
+            decoration: InputDecoration(
+              hintText: 'Cari judul, penulis, atau genre',
+              prefixIcon: const Icon(Icons.search_rounded),
+              isDense: true,
+              border:
+                  OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              _buildDropdown('Genre', _genre, _genreOptions,
+                  (v) => setState(() => _genre = v)),
+              const SizedBox(width: 10),
+              _buildDropdown('Tahun', _year, _yearOptions,
+                  (v) => setState(() => _year = v)),
+            ],
+          ),
+          if (_isFiltering)
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: _resetFilter,
+                child: const Text('Reset'),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 
+  Widget _buildDropdown(String label, String value, List<String> options,
+      ValueChanged<String> onChanged) {
+    return Expanded(
+      child: InputDecorator(
+        decoration: InputDecoration(
+          labelText: label,
+          isDense: true,
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+        ),
+        child: DropdownButtonHideUnderline(
+          child: DropdownButton<String>(
+            value: value,
+            isDense: true,
+            isExpanded: true,
+            items: [
+              for (final o in options)
+                DropdownMenuItem(
+                  value: o,
+                  child: Text(o, overflow: TextOverflow.ellipsis),
+                ),
+            ],
+            onChanged: (v) => onChanged(v ?? 'All'),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTabs() {
+    const labels = ['Currently Reading', 'Read', 'Want to Read'];
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
       child: Container(
@@ -534,11 +480,11 @@ class _LibraryScreenState extends State<LibraryScreen> {
         ),
         child: Row(
           children: [
-            for (int i = 0; i < tabs.length; i++)
+            for (int i = 0; i < labels.length; i++)
               Expanded(
                 child: _SegmentTab(
-                  label: tabs[i].$1,
-                  count: tabs[i].$2,
+                  label: labels[i],
+                  count: _books.where((b) => _tabOf(b) == i).length,
                   isSelected: _tabIndex == i,
                   onTap: () => setState(() => _tabIndex = i),
                 ),
@@ -549,50 +495,29 @@ class _LibraryScreenState extends State<LibraryScreen> {
     );
   }
 
-  // ── Favorite Books (F010) ──
   Widget _buildFavoritesSection() {
-    final favorites = _favoriteBooks;
-
+    final favorites = _books.where((b) => b.isFavorite).toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(24, 26, 20, 14),
-          child: Row(
-            children: [
-              const Icon(Icons.auto_awesome_outlined, size: 18, color: _kInk),
-              const SizedBox(width: 8),
-              Text(
-                'Favorite Books (${favorites.length})',
-                style: const TextStyle(
-                  fontFamily: _kSerif,
-                  fontSize: 20,
-                  fontWeight: FontWeight.w500,
-                  color: _kInk,
-                ),
-              ),
-            ],
+          child: Text(
+            'Favorite Books (${favorites.length})',
+            style: const TextStyle(
+              fontFamily: _kSerif,
+              fontSize: 20,
+              fontWeight: FontWeight.w500,
+              color: _kInk,
+            ),
           ),
         ),
         if (favorites.isEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: _kCard,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: const Text(
-                'Belum ada buku favorit. Ketuk ikon bintang pada buku di bawah atau di halaman detail buku untuk menambahkannya.',
-                style: TextStyle(
-                  fontFamily: _kSans,
-                  fontSize: 12.5,
-                  color: _kMuted,
-                  height: 1.4,
-                ),
-              ),
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 24),
+            child: Text(
+              'Belum ada buku favorit. Ketuk ikon bintang pada buku.',
+              style: TextStyle(fontSize: 12.5, color: _kMuted),
             ),
           )
         else
@@ -603,24 +528,20 @@ class _LibraryScreenState extends State<LibraryScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 20),
               itemCount: favorites.length,
               separatorBuilder: (_, _) => const SizedBox(width: 16),
-              itemBuilder: (context, index) {
-                final fav = favorites[index];
-                return SizedBox(
-                  width: 155,
-                  child: _FavoriteCard(
-                    book: fav,
-                    onTap: () => _openBookDetail(fav),
-                    onToggleFavorite: () => _handleToggleFavorite(fav),
-                  ),
-                );
-              },
+              itemBuilder: (context, i) => SizedBox(
+                width: 155,
+                child: _FavoriteCard(
+                  book: favorites[i],
+                  onTap: () => _openBookDetail(favorites[i]),
+                  onToggleFavorite: () => _setFavorite(favorites[i], false),
+                ),
+              ),
             ),
           ),
       ],
     );
   }
 
-  // ── Chip urutan ──
   Widget _buildSortChips() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 28, 20, 0),
