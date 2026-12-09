@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 
+import 'app_theme.dart';
 import 'book_detail_screen.dart';
+import 'l10n/app_strings.dart';
 
 // ─────────────────────── Konstanta desain ───────────────────────
-const _kBg = Color(0xFFFAFAF8);
-const _kCard = Colors.white;
-const _kInk = Color(0xFF111111);
-const _kMuted = Color(0xFF8A8A86);
-const _kTrack = Color(0xFFF1F1EF); // latar tab & chip tidak aktif
+AppPalette get _p => AppSettings.instance.palette;
+Color get _kBg => _p.bg;
+Color get _kCard => _p.card;
+Color get _kInk => _p.ink;
+Color get _kMuted => _p.muted;
+Color get _kTrack => _p.track;
 const _kSerif = 'Newsreader';
 const _kSans = 'Inter';
 
@@ -15,7 +18,14 @@ const _kSans = 'Inter';
 /// Aplikasi sebenarnya tetap dijalankan dari main.dart.
 void main() {
   runApp(
-    const MaterialApp(debugShowCheckedModeBanner: false, home: LibraryScreen()),
+    AnimatedBuilder(
+      animation: AppSettings.instance,
+      builder: (_, _) => MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.current,
+        home: const LibraryScreen(),
+      ),
+    ),
   );
 }
 
@@ -199,6 +209,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
 
   @override
   Widget build(BuildContext context) {
+    AppSettings.of(context);
     final gridBooks = _gridBooks;
 
     return Scaffold(
@@ -250,8 +261,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'My Library',
+                    Text(
+                      AppStrings.t('Pustakaku', 'My Library'),
                       style: TextStyle(
                         fontFamily: _kSerif,
                         fontSize: 32,
@@ -270,7 +281,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                   color: _kTrack,
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: const Icon(Icons.search_rounded, size: 20, color: _kInk),
+                child: Icon(Icons.search_rounded, size: 20, color: _kInk),
               ),
             ],
           ),
@@ -282,7 +293,11 @@ class _LibraryScreenState extends State<LibraryScreen> {
 
   // ── Tab segmented: Currently Reading / Read / Want to Read ──
   Widget _buildTabs() {
-    const tabs = [('Currently Reading', 2), ('Read', 28), ('Want to Read', 12)];
+    final tabs = [
+      (AppStrings.t('Sedang Dibaca', 'Currently Reading'), 2),
+      (AppStrings.t('Dibaca', 'Read'), 28),
+      (AppStrings.t('Ingin Dibaca', 'Want to Read'), 12),
+    ];
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -316,14 +331,14 @@ class _LibraryScreenState extends State<LibraryScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Padding(
-          padding: EdgeInsets.fromLTRB(24, 26, 20, 14),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 26, 20, 14),
           child: Row(
             children: [
               Icon(Icons.auto_awesome_outlined, size: 18, color: _kInk),
-              SizedBox(width: 8),
+              const SizedBox(width: 8),
               Text(
-                'Favorite Books',
+                AppStrings.t('Buku Favorit', 'Favorite Books'),
                 style: TextStyle(
                   fontFamily: _kSerif,
                   fontSize: 20,
@@ -357,14 +372,14 @@ class _LibraryScreenState extends State<LibraryScreen> {
       child: Row(
         children: [
           _SortChip(
-            label: 'Recently Added',
+            label: AppStrings.t('Baru Ditambahkan', 'Recently Added'),
             icon: Icons.history_rounded,
             isSelected: _sortIndex == 0,
             onTap: () => setState(() => _sortIndex = 0),
           ),
           const SizedBox(width: 8),
           _SortChip(
-            label: 'Highest Rated',
+            label: AppStrings.t('Rating Tertinggi', 'Highest Rated'),
             icon: Icons.auto_awesome_outlined,
             isSelected: _sortIndex == 1,
             onTap: () => setState(() => _sortIndex = 1),
@@ -391,6 +406,7 @@ class _SegmentTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppSettings.of(context);
     return GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
@@ -398,9 +414,9 @@ class _SegmentTab extends StatelessWidget {
         duration: const Duration(milliseconds: 180),
         padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 4),
         decoration: BoxDecoration(
-          color: isSelected ? Colors.white : Colors.transparent,
+          color: isSelected ? _kCard : Colors.transparent,
           borderRadius: BorderRadius.circular(10),
-          boxShadow: isSelected
+          boxShadow: isSelected && !_p.isDark
               ? [
                   BoxShadow(
                     color: Colors.black.withAlpha(12),
@@ -427,7 +443,7 @@ class _SegmentTab extends StatelessWidget {
               const SizedBox(width: 8),
               Text(
                 '$count',
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: _kSans,
                   fontSize: 12,
                   fontWeight: FontWeight.w500,
@@ -458,6 +474,7 @@ class _SortChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppSettings.of(context);
     return GestureDetector(
       onTap: onTap,
       child: AnimatedContainer(
@@ -466,7 +483,10 @@ class _SortChip extends StatelessWidget {
         decoration: BoxDecoration(
           color: isSelected ? _kCard : _kTrack,
           borderRadius: BorderRadius.circular(20),
-          boxShadow: isSelected
+          border: _p.isDark && isSelected
+              ? Border.all(color: _p.border, width: 0.8)
+              : null,
+          boxShadow: isSelected && !_p.isDark
               ? [
                   BoxShadow(
                     color: Colors.black.withAlpha(14),
@@ -483,7 +503,7 @@ class _SortChip extends StatelessWidget {
             const SizedBox(width: 6),
             Text(
               label,
-              style: const TextStyle(
+              style: TextStyle(
                 fontFamily: _kSans,
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
@@ -571,6 +591,7 @@ class _FavoriteCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppSettings.of(context);
     return GestureDetector(
       onTap: () => _openDetail(context, book),
       child: Column(
@@ -603,9 +624,9 @@ class _FavoriteCard extends StatelessWidget {
                             ],
                           ),
                         ),
-                        child: const Text(
-                          'ARCHIVE PICK',
-                          style: TextStyle(
+                        child: Text(
+                          AppStrings.t('PILIHAN ARSIP', 'ARCHIVE PICK'),
+                          style: const TextStyle(
                             fontFamily: _kSans,
                             color: Colors.white,
                             fontSize: 10,
@@ -622,14 +643,14 @@ class _FavoriteCard extends StatelessWidget {
                   child: Container(
                     width: 28,
                     height: 28,
-                    decoration: const BoxDecoration(
-                      color: _kInk,
+                    decoration: BoxDecoration(
+                      color: _p.surfaceStrong,
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.star_border_rounded,
                       size: 15,
-                      color: Colors.white,
+                      color: _p.onPrimary,
                     ),
                   ),
                 ),
@@ -641,7 +662,7 @@ class _FavoriteCard extends StatelessWidget {
             book.title,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: _kSerif,
               fontSize: 18,
               fontWeight: FontWeight.w500,
@@ -653,7 +674,7 @@ class _FavoriteCard extends StatelessWidget {
             book.author,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: _kSans,
               fontSize: 12,
               color: _kMuted,
@@ -664,23 +685,23 @@ class _FavoriteCard extends StatelessWidget {
             children: [
               Text(
                 book.rating.toStringAsFixed(1),
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: _kSans,
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
                   color: _kInk,
                 ),
               ),
-              const Text(
+              Text(
                 '  ·  ',
                 style: TextStyle(fontSize: 12, color: _kMuted),
               ),
               Expanded(
                 child: Text(
-                  book.genre,
+                  AppStrings.translateGenre(book.genre),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontFamily: _kSans,
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
@@ -704,6 +725,7 @@ class _BookGridCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppSettings.of(context);
     final hasProgress = book.progress > 0;
     final progressPct = (book.progress * 100).round();
 
@@ -742,8 +764,8 @@ class _BookGridCard extends StatelessWidget {
                           value: book.progress.clamp(0.0, 1.0),
                           minHeight: 4,
                           backgroundColor: Colors.black.withAlpha(40),
-                          valueColor: const AlwaysStoppedAnimation<Color>(
-                            _kInk,
+                          valueColor: AlwaysStoppedAnimation<Color>(
+                            _p.surfaceStrong,
                           ),
                         ),
                       ),
@@ -758,14 +780,14 @@ class _BookGridCard extends StatelessWidget {
                           vertical: 4,
                         ),
                         decoration: BoxDecoration(
-                          color: _kInk,
+                          color: _p.surfaceStrong,
                           borderRadius: BorderRadius.circular(6),
                         ),
                         child: Text(
                           '$progressPct%',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontFamily: _kSans,
-                            color: Colors.white,
+                            color: _p.onPrimary,
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
                           ),
@@ -782,7 +804,7 @@ class _BookGridCard extends StatelessWidget {
             book.title,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: _kSerif,
               fontSize: 18,
               fontWeight: FontWeight.w500,
@@ -794,7 +816,7 @@ class _BookGridCard extends StatelessWidget {
             book.author,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: _kSans,
               fontSize: 12,
               color: _kMuted,
@@ -805,7 +827,7 @@ class _BookGridCard extends StatelessWidget {
             children: [
               Text(
                 book.rating.toStringAsFixed(1),
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: _kSans,
                   fontSize: 12,
                   fontWeight: FontWeight.w500,
@@ -813,7 +835,7 @@ class _BookGridCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 4),
-              const Icon(Icons.star_border_rounded, size: 14, color: _kInk),
+              Icon(Icons.star_border_rounded, size: 14, color: _kInk),
             ],
           ),
         ],
@@ -829,21 +851,22 @@ class _BottomNav extends StatelessWidget {
 
   const _BottomNav({required this.currentIndex, this.onTap});
 
-  static const _items = [
-    (Icons.home_outlined, Icons.home_rounded, 'Home'),
-    (Icons.local_library_outlined, Icons.local_library_rounded, 'Library'),
-    (Icons.explore_outlined, Icons.explore_rounded, 'Feed'),
-    (Icons.bar_chart_rounded, Icons.bar_chart_rounded, 'Stats'),
-    (Icons.account_circle_outlined, Icons.account_circle_rounded, 'Account'),
-  ];
-
   @override
   Widget build(BuildContext context) {
+    AppSettings.of(context);
+    final items = [
+      (Icons.home_outlined, Icons.home_rounded, AppStrings.navHome),
+      (Icons.local_library_outlined, Icons.local_library_rounded, AppStrings.navLibrary),
+      (Icons.explore_outlined, Icons.explore_rounded, AppStrings.navFeed),
+      (Icons.bar_chart_rounded, Icons.bar_chart_rounded, AppStrings.navStats),
+      (Icons.account_circle_outlined, Icons.account_circle_rounded, AppStrings.navAccount),
+    ];
+
     return Container(
       decoration: BoxDecoration(
         color: _kBg,
         border: Border(
-          top: BorderSide(color: Colors.black.withAlpha(10), width: 1),
+          top: BorderSide(color: _p.divider, width: 1),
         ),
       ),
       child: SafeArea(
@@ -852,7 +875,7 @@ class _BottomNav extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
           child: Row(
             children: [
-              for (int i = 0; i < _items.length; i++)
+              for (int i = 0; i < items.length; i++)
                 Expanded(
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
@@ -861,13 +884,13 @@ class _BottomNav extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(
-                          i == currentIndex ? _items[i].$2 : _items[i].$1,
+                          i == currentIndex ? items[i].$2 : items[i].$1,
                           size: 24,
                           color: i == currentIndex ? _kInk : _kMuted,
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          _items[i].$3,
+                          items[i].$3,
                           style: TextStyle(
                             fontFamily: _kSans,
                             fontSize: 11,

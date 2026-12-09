@@ -1,51 +1,63 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'app_theme.dart';
+import 'l10n/app_strings.dart';
 import 'library_screen.dart';
 import 'widgets/add_quote_dialog.dart';
 
 // ─────────────────────── Konstanta desain ───────────────────────
-const _kBg = Color(0xFFFAFAF8);
-const _kCard = Colors.white;
-const _kInk = Color(0xFF111111);
-const _kMuted = Color(0xFF8A8A86);
-const _kBody = Color(0xFF4A4A48);
-const _kTrack = Color(0xFFF1F1EF);
-const _kInset = Color(0xFFF4F4F2);
+AppPalette get _p => AppSettings.instance.palette;
+Color get _kBg => _p.bg;
+Color get _kCard => _p.card;
+Color get _kInk => _p.ink;
+Color get _kMuted => _p.muted;
+Color get _kBody => _p.body;
+Color get _kTrack => _p.track;
+Color get _kInset => _p.inset;
 const _kSerif = 'Newsreader';
 const _kSans = 'Inter';
 
-const _kStatusLabels = ['Want to Read', 'Reading', 'Finished'];
+List<String> get _kStatusLabels => [
+      AppStrings.t('Ingin Dibaca', 'Want to Read'),
+      AppStrings.t('Sedang Dibaca', 'Reading'),
+      AppStrings.t('Selesai', 'Finished'),
+    ];
 
 /// Hanya untuk preview layar ini secara terpisah.
 /// Aplikasi sebenarnya tetap dijalankan dari main.dart.
 void main() {
   runApp(
-    MaterialApp(
-      debugShowCheckedModeBanner: false,
-      home: BookDetailScreen(
-        book: BookModel(
-          title: 'Hujan',
-          author: 'Tere Liye',
-          genre: 'Fiction',
-          subGenres: 'Fiksi Ilmiah, Distopia, Romance',
-          year: 2016,
-          format: 'Novella',
-          readers: 1240,
-          coverTopColor: const Color(0xFF4FB4D8),
-          coverBottomColor: const Color(0xFFBEE6F2),
-          coverAsset: 'assets/images/hujan.jpeg',
-          progress: 0.24,
-          totalPages: 320,
-          currentPage: 77,
-          rating: 4.6,
-          description: 'Novel tentang persahabatan, harapan, dan kenangan masa lalu. Lail berusaha mengatasi trauma masa lalu dan kerinduan mendalam pada sahabatnya, Esok. Di tengah dunia yang terus berubah, ia belajar menerima apa yang telah hilang.',
-          quotes: const [
-            BookQuote(
-              label: 'ENDING',
-              text: 'Contoh kutipan pertama. Ganti dengan kutipan favoritmu.',
-            ),
-          ],
+    AnimatedBuilder(
+      animation: AppSettings.instance,
+      builder: (_, _) => MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.current,
+        home: BookDetailScreen(
+          book: BookModel(
+            title: 'Hujan',
+            author: 'Tere Liye',
+            genre: 'Fiction',
+            subGenres: 'Fiksi Ilmiah, Distopia, Romance',
+            year: 2016,
+            format: 'Novella',
+            readers: 1240,
+            coverTopColor: const Color(0xFF4FB4D8),
+            coverBottomColor: const Color(0xFFBEE6F2),
+            coverAsset: 'assets/images/hujan.jpeg',
+            progress: 0.24,
+            totalPages: 320,
+            currentPage: 77,
+            rating: 4.6,
+            description:
+                'Novel tentang persahabatan, harapan, dan kenangan masa lalu. Lail berusaha mengatasi trauma masa lalu dan kerinduan mendalam pada sahabatnya, Esok. Di tengah dunia yang terus berubah, ia belajar menerima apa yang telah hilang.',
+            quotes: const [
+              BookQuote(
+                label: 'ENDING',
+                text: 'Contoh kutipan pertama. Ganti dengan kutipan favoritmu.',
+              ),
+            ],
+          ),
         ),
       ),
     ),
@@ -53,16 +65,19 @@ void main() {
 }
 
 BoxDecoration _cardDecoration() => BoxDecoration(
-  color: _kCard,
-  borderRadius: BorderRadius.circular(16),
-  boxShadow: [
-    BoxShadow(
-      color: Colors.black.withAlpha(10),
-      blurRadius: 12,
-      offset: const Offset(0, 2),
-    ),
-  ],
-);
+      color: _kCard,
+      borderRadius: BorderRadius.circular(16),
+      border: _p.isDark ? Border.all(color: _p.border, width: 0.8) : null,
+      boxShadow: _p.isDark
+          ? null
+          : [
+              BoxShadow(
+                color: Colors.black.withAlpha(10),
+                blurRadius: 12,
+                offset: const Offset(0, 2),
+              ),
+            ],
+    );
 
 // ─────────────────────── Book Detail Screen ───────────────────────
 class BookDetailScreen extends StatefulWidget {
@@ -112,15 +127,20 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
       : (_currentPage / book.totalPages).clamp(0.0, 1.0).toDouble();
 
   String _fmtNumber(int n) => n.toString().replaceAllMapped(
-    RegExp(r'\B(?=(\d{3})+(?!\d))'),
-    (m) => ',',
-  );
+        RegExp(r'\B(?=(\d{3})+(?!\d))'),
+        (m) => ',',
+      );
 
   // ── Aksi ──
   void _saveProgress() {
     final v = int.tryParse(_pageCtrl.text.trim());
     if (v == null) {
-      _snack('Masukkan nomor halaman yang valid');
+      _snack(
+        AppStrings.t(
+          'Masukkan nomor halaman yang valid',
+          'Please enter a valid page number',
+        ),
+      );
       return;
     }
     final page = v.clamp(0, book.totalPages).toInt();
@@ -129,14 +149,24 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
       _pageCtrl.text = '$page';
     });
     FocusScope.of(context).unfocus();
-    _snack('Progres tersimpan: halaman $page dari ${book.totalPages}');
+    _snack(
+      AppStrings.t(
+        'Progres tersimpan: halaman $page dari ${book.totalPages}',
+        'Progress saved: page $page of ${book.totalPages}',
+      ),
+    );
   }
 
   Future<void> _addQuote() async {
     final text = await showAddQuoteDialog(context);
     if (text == null || text.trim().isEmpty || !mounted) return;
     setState(
-      () => _quotes.add(BookQuote(label: 'PAGE $_currentPage', text: text.trim())),
+      () => _quotes.add(
+        BookQuote(
+          label: AppStrings.t('HALAMAN $_currentPage', 'PAGE $_currentPage'),
+          text: text.trim(),
+        ),
+      ),
     );
   }
 
@@ -149,36 +179,39 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
   // ─────────────────────── BUILD ───────────────────────
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: _kBg,
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _buildTopBar(),
-              const SizedBox(height: 4),
-              _buildCover(),
-              const SizedBox(height: 22),
-              _buildTitleBlock(),
-              const SizedBox(height: 16),
-              _buildRatingPill(),
-              const SizedBox(height: 20),
-              _buildStatusTabs(),
-              if (_status == 1) ...[
-                const SizedBox(height: 12),
-                _buildProgressCard(),
+    return AnimatedBuilder(
+      animation: AppSettings.instance,
+      builder: (context, _) => Scaffold(
+        backgroundColor: _kBg,
+        body: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _buildTopBar(),
+                const SizedBox(height: 4),
+                _buildCover(),
+                const SizedBox(height: 22),
+                _buildTitleBlock(),
+                const SizedBox(height: 16),
+                _buildRatingPill(),
+                const SizedBox(height: 20),
+                _buildStatusTabs(),
+                if (_status == 1) ...[
+                  const SizedBox(height: 12),
+                  _buildProgressCard(),
+                ],
+                const SizedBox(height: 16),
+                _buildOverview(),
+                const SizedBox(height: 16),
+                _buildVerdict(),
+                const SizedBox(height: 24),
+                _buildMarginaliaHeader(),
+                const SizedBox(height: 10),
+                ..._buildQuoteCards(),
               ],
-              const SizedBox(height: 16),
-              _buildOverview(),
-              const SizedBox(height: 16),
-              _buildVerdict(),
-              const SizedBox(height: 24),
-              _buildMarginaliaHeader(),
-              const SizedBox(height: 10),
-              ..._buildQuoteCards(),
-            ],
+            ),
           ),
         ),
       ),
@@ -191,7 +224,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
       alignment: Alignment.centerLeft,
       child: IconButton(
         onPressed: () => Navigator.of(context).maybePop(),
-        icon: const Icon(Icons.arrow_back_rounded, color: _kInk, size: 22),
+        icon: Icon(Icons.arrow_back_rounded, color: _kInk, size: 22),
       ),
     );
   }
@@ -287,9 +320,10 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
     return Column(
       children: [
         Text(
-          (book.subGenres ?? book.genre).toUpperCase(),
+          (book.subGenres ?? AppStrings.translateGenre(book.genre))
+              .toUpperCase(),
           textAlign: TextAlign.center,
-          style: const TextStyle(
+          style: TextStyle(
             fontFamily: _kSans,
             fontSize: 10.5,
             fontWeight: FontWeight.w500,
@@ -301,7 +335,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
         Text(
           book.title,
           textAlign: TextAlign.center,
-          style: const TextStyle(
+          style: TextStyle(
             fontFamily: _kSerif,
             fontSize: 30,
             fontWeight: FontWeight.w500,
@@ -313,11 +347,11 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
         Text(
           book.author,
           textAlign: TextAlign.center,
-          style: const TextStyle(
+          style: TextStyle(
             fontFamily: _kSerif,
             fontSize: 16,
             fontStyle: FontStyle.italic,
-            color: Color(0xFF6B6B6B),
+            color: _p.sub,
           ),
         ),
         const SizedBox(height: 12),
@@ -330,16 +364,16 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
     final parts = <String>[
       if (book.year != null) '${book.year}',
       if (book.format != null) book.format!,
-      '${book.totalPages} pages',
+      AppStrings.t('${book.totalPages} halaman', '${book.totalPages} pages'),
     ];
 
     final spans = <InlineSpan>[];
     for (int i = 0; i < parts.length; i++) {
       if (i > 0) {
         spans.add(
-          const TextSpan(
+          TextSpan(
             text: '  •  ',
-            style: TextStyle(color: Color(0xFFC8C8C4)),
+            style: TextStyle(color: _p.border),
           ),
         );
       }
@@ -348,7 +382,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
 
     return Text.rich(
       TextSpan(
-        style: const TextStyle(fontFamily: _kSans, fontSize: 12, color: _kBody),
+        style: TextStyle(fontFamily: _kSans, fontSize: 12, color: _kBody),
         children: spans,
       ),
       textAlign: TextAlign.center,
@@ -363,13 +397,15 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
         decoration: BoxDecoration(
           color: _kTrack,
           borderRadius: BorderRadius.circular(12),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withAlpha(10),
-              blurRadius: 8,
-              offset: const Offset(0, 2),
-            ),
-          ],
+          boxShadow: _p.isDark
+              ? null
+              : [
+                  BoxShadow(
+                    color: Colors.black.withAlpha(10),
+                    blurRadius: 8,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -378,7 +414,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
             const SizedBox(width: 8),
             Text(
               book.rating.toStringAsFixed(1),
-              style: const TextStyle(
+              style: TextStyle(
                 fontFamily: _kSans,
                 fontSize: 13,
                 fontWeight: FontWeight.w700,
@@ -387,14 +423,17 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
             ),
             if (book.readers != null) ...[
               const SizedBox(width: 8),
-              const Text(
+              Text(
                 '/',
-                style: TextStyle(fontSize: 13, color: Color(0xFFC8C8C4)),
+                style: TextStyle(fontSize: 13, color: _p.border),
               ),
               const SizedBox(width: 8),
               Text(
-                '${_fmtNumber(book.readers!)} readers',
-                style: const TextStyle(
+                AppStrings.t(
+                  '${_fmtNumber(book.readers!)} pembaca',
+                  '${_fmtNumber(book.readers!)} readers',
+                ),
+                style: TextStyle(
                   fontFamily: _kSans,
                   fontSize: 12,
                   color: _kMuted,
@@ -415,8 +454,8 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
         final icon = v >= 0.75
             ? Icons.star_rounded
             : v >= 0.25
-            ? Icons.star_half_rounded
-            : Icons.star_border_rounded;
+                ? Icons.star_half_rounded
+                : Icons.star_border_rounded;
         return Icon(icon, size: size, color: _kInk);
       }),
     );
@@ -424,6 +463,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
 
   // ── Tab status: Want to Read / Reading / Finished ──
   Widget _buildStatusTabs() {
+    final labels = _kStatusLabels;
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
@@ -432,7 +472,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
       ),
       child: Row(
         children: [
-          for (int i = 0; i < _kStatusLabels.length; i++)
+          for (int i = 0; i < labels.length; i++)
             Expanded(
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
@@ -442,7 +482,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                   padding: const EdgeInsets.symmetric(vertical: 11),
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: _status == i ? _kInk : Colors.transparent,
+                    color: _status == i ? _p.surfaceStrong : Colors.transparent,
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Row(
@@ -452,8 +492,8 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                         Container(
                           width: 6,
                           height: 6,
-                          decoration: const BoxDecoration(
-                            color: Colors.white,
+                          decoration: BoxDecoration(
+                            color: _p.onPrimary,
                             shape: BoxShape.circle,
                           ),
                         ),
@@ -461,7 +501,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                       ],
                       Flexible(
                         child: Text(
-                          _kStatusLabels[i],
+                          labels[i],
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
@@ -470,7 +510,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                             fontWeight: _status == i
                                 ? FontWeight.w600
                                 : FontWeight.w500,
-                            color: _status == i ? Colors.white : _kBody,
+                            color: _status == i ? _p.onPrimary : _kBody,
                           ),
                         ),
                       ),
@@ -495,9 +535,12 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Flexible(
+              Flexible(
                 child: Text(
-                  'CURRENT SESSION PROGRESS',
+                  AppStrings.t(
+                    'PROGRES SESI SAAT INI',
+                    'CURRENT SESSION PROGRESS',
+                  ),
                   style: TextStyle(
                     fontFamily: _kSans,
                     fontSize: 10.5,
@@ -509,8 +552,11 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
               ),
               const SizedBox(width: 8),
               Text(
-                'p. $_currentPage of ${book.totalPages} ($_percent%)',
-                style: const TextStyle(
+                AppStrings.t(
+                  'hal. $_currentPage dari ${book.totalPages} ($_percent%)',
+                  'p. $_currentPage of ${book.totalPages} ($_percent%)',
+                ),
+                style: TextStyle(
                   fontFamily: _kSans,
                   fontSize: 11.5,
                   fontWeight: FontWeight.w600,
@@ -526,7 +572,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
               value: _progressValue,
               minHeight: 5,
               backgroundColor: _kTrack,
-              valueColor: const AlwaysStoppedAnimation<Color>(_kInk),
+              valueColor: AlwaysStoppedAnimation<Color>(_p.surfaceStrong),
             ),
           ),
           const SizedBox(height: 12),
@@ -539,8 +585,8 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
             ),
             child: Column(
               children: [
-                const Text(
-                  'LAST PAGE',
+                Text(
+                  AppStrings.t('HALAMAN TERAKHIR', 'LAST PAGE'),
                   style: TextStyle(
                     fontFamily: _kSans,
                     fontSize: 10.5,
@@ -562,7 +608,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                         inputFormatters: [
                           FilteringTextInputFormatter.digitsOnly,
                         ],
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontFamily: _kSerif,
                           fontSize: 26,
                           fontWeight: FontWeight.w500,
@@ -570,14 +616,17 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                         ),
                         decoration: const InputDecoration(
                           isDense: true,
+                          filled: false,
                           border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
                           contentPadding: EdgeInsets.zero,
                         ),
                       ),
                     ),
                     Text(
                       '/${book.totalPages}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontFamily: _kSerif,
                         fontSize: 26,
                         fontWeight: FontWeight.w400,
@@ -590,25 +639,27 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
             ),
           ),
           const SizedBox(height: 12),
-          // Tombol full-width; ikon + teks otomatis di tengah.
           SizedBox(
             width: double.infinity,
             height: 46,
             child: ElevatedButton.icon(
               onPressed: _saveProgress,
               icon: const Icon(Icons.bookmark_added_outlined, size: 18),
-              label: const Text(
-                'Save reading progress',
+              label: Text(
+                AppStrings.t(
+                  'Simpan progres membaca',
+                  'Save reading progress',
+                ),
                 textAlign: TextAlign.center,
-                style: TextStyle(
+                style: const TextStyle(
                   fontFamily: _kSans,
                   fontSize: 14,
                   fontWeight: FontWeight.w500,
                 ),
               ),
               style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.black,
-                foregroundColor: Colors.white,
+                backgroundColor: _p.surfaceStrong,
+                foregroundColor: _p.onPrimary,
                 elevation: 0,
                 alignment: Alignment.center,
                 shape: RoundedRectangleBorder(
@@ -630,8 +681,8 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Overview',
+          Text(
+            AppStrings.t('Ringkasan', 'Overview'),
             style: TextStyle(
               fontFamily: _kSerif,
               fontSize: 19,
@@ -647,7 +698,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
               book.description,
               maxLines: _expanded ? null : 2,
               overflow: _expanded ? TextOverflow.visible : TextOverflow.fade,
-              style: const TextStyle(
+              style: TextStyle(
                 fontFamily: _kSans,
                 fontSize: 13.5,
                 height: 1.6,
@@ -663,8 +714,10 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  _expanded ? 'Read less' : 'Read more',
-                  style: const TextStyle(
+                  _expanded
+                      ? AppStrings.t('Lebih sedikit', 'Read less')
+                      : AppStrings.t('Baca selengkapnya', 'Read more'),
+                  style: TextStyle(
                     fontFamily: _kSans,
                     fontSize: 12.5,
                     fontWeight: FontWeight.w500,
@@ -695,8 +748,8 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Your Rating',
+          Text(
+            AppStrings.t('Penilaian Anda', 'Your Rating'),
             style: TextStyle(
               fontFamily: _kSans,
               fontSize: 10.5,
@@ -706,8 +759,11 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
             ),
           ),
           const SizedBox(height: 4),
-          const Text(
-            'Give rating for this book',
+          Text(
+            AppStrings.t(
+              'Beri nilai untuk buku ini',
+              'Give rating for this book',
+            ),
             style: TextStyle(
               fontFamily: _kSerif,
               fontSize: 19,
@@ -724,8 +780,8 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
             ),
             child: Row(
               children: [
-                const Text(
-                  'Score',
+                Text(
+                  AppStrings.t('Skor', 'Score'),
                   style: TextStyle(
                     fontFamily: _kSans,
                     fontSize: 13,
@@ -764,8 +820,8 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
           child: Text.rich(
             TextSpan(
               children: [
-                const TextSpan(
-                  text: 'Your Quotes',
+                TextSpan(
+                  text: AppStrings.t('Kutipan Anda', 'Your Quotes'),
                   style: TextStyle(
                     fontFamily: _kSerif,
                     fontSize: 19,
@@ -774,8 +830,11 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                   ),
                 ),
                 TextSpan(
-                  text: '   (${_quotes.length} Saved)',
-                  style: const TextStyle(
+                  text: AppStrings.t(
+                    '   (${_quotes.length} Tersimpan)',
+                    '   (${_quotes.length} Saved)',
+                  ),
+                  style: TextStyle(
                     fontFamily: _kSans,
                     fontSize: 11.5,
                     fontWeight: FontWeight.w600,
@@ -789,9 +848,9 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
         TextButton.icon(
           onPressed: _addQuote,
           icon: const Icon(Icons.add_rounded, size: 18),
-          label: const Text(
-            'New Quote',
-            style: TextStyle(
+          label: Text(
+            AppStrings.t('Kutipan Baru', 'New Quote'),
+            style: const TextStyle(
               fontFamily: _kSans,
               fontSize: 12.5,
               fontWeight: FontWeight.w600,
@@ -812,9 +871,12 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
         Container(
           padding: const EdgeInsets.all(20),
           decoration: _cardDecoration(),
-          child: const Center(
+          child: Center(
             child: Text(
-              'Belum ada kutipan tersimpan.',
+              AppStrings.t(
+                'Belum ada kutipan tersimpan.',
+                'No saved quotes yet.',
+              ),
               style: TextStyle(
                 fontFamily: _kSans,
                 fontSize: 12.5,
@@ -832,7 +894,12 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
           padding: const EdgeInsets.only(bottom: 12),
           child: _QuoteCard(
             quote: q,
-            onPost: () => _snack('not ready implemented'),
+            onPost: () => _snack(
+              AppStrings.t(
+                'Fitur berbagi segera hadir',
+                'Share feature coming soon',
+              ),
+            ),
           ),
         ),
     ];
@@ -848,6 +915,7 @@ class _QuoteCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppSettings.of(context);
     return Container(
       padding: const EdgeInsets.fromLTRB(18, 16, 18, 10),
       decoration: _cardDecoration(),
@@ -858,7 +926,7 @@ class _QuoteCard extends StatelessWidget {
             children: [
               Text(
                 quote.label.toUpperCase(),
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: _kSans,
                   fontSize: 10.5,
                   fontWeight: FontWeight.w600,
@@ -867,7 +935,7 @@ class _QuoteCard extends StatelessWidget {
                 ),
               ),
               const Spacer(),
-              const Icon(
+              Icon(
                 Icons.bookmark_added_outlined,
                 size: 20,
                 color: _kBody,
@@ -877,7 +945,7 @@ class _QuoteCard extends StatelessWidget {
           const SizedBox(height: 12),
           Text(
             '\u201C${quote.text}\u201D',
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: _kSerif,
               fontSize: 17,
               fontStyle: FontStyle.italic,
@@ -891,9 +959,9 @@ class _QuoteCard extends StatelessWidget {
             child: TextButton.icon(
               onPressed: onPost,
               icon: const Icon(Icons.ios_share_rounded, size: 16),
-              label: const Text(
-                'Post',
-                style: TextStyle(
+              label: Text(
+                AppStrings.t('Bagikan', 'Post'),
+                style: const TextStyle(
                   fontFamily: _kSans,
                   fontSize: 12.5,
                   fontWeight: FontWeight.w600,

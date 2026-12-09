@@ -1,20 +1,24 @@
 import 'dart:ui';
-import 'package:flutter/material.dart';
-import '../app_theme.dart';
 
-// ─────────────────────── Konstanta desain ───────────────────────
-const _kBg = Color(0xFFFAFAF8);
-const _kCard = Colors.white;
-const _kInk = Color(0xFF111111);
-const _kMuted = Color(0xFF8A8A86);
-const _kBody = Color(0xFF4A4A48);
-const _kSub = Color(0xFF6B6B6B);
-const _kInset = Color(0xFFF4F4F2);
-const _kDivider = Color(0xFFF0F0EE);
-const _kSwitchOff = Color(0xFFE0E0DE);
-const _kDanger = Color(0xFFC62828);
-const _kWarn = Color(0xFFEF6C00);
-const _kOk = Color(0xFF2D7D32);
+import 'package:flutter/material.dart';
+
+import '../app_theme.dart';
+import '../l10n/app_strings.dart';
+
+// ─────────────────────── Konstanta & helper palet dinamis ───────────────────────
+AppPalette get _p => AppSettings.instance.palette;
+Color get _kBg => _p.bg;
+Color get _kCard => _p.card;
+Color get _kInk => _p.ink;
+Color get _kMuted => _p.muted;
+Color get _kBody => _p.body;
+Color get _kSub => _p.sub;
+Color get _kInset => _p.inset;
+Color get _kDivider => _p.divider;
+Color get _kSwitchOff => _p.switchOff;
+Color get _kDanger => _p.danger;
+Color get _kWarn => _p.warn;
+Color get _kOk => _p.ok;
 const _kSerif = 'Newsreader';
 const _kSans = 'Inter';
 
@@ -30,62 +34,85 @@ typedef ChangePasswordCallback = Future<String?> Function(
 /// Aplikasi sebenarnya tetap dijalankan dari main.dart.
 void main() {
   runApp(
-    const MaterialApp(
-      debugShowCheckedModeBanner: false,
-      home: SettingsScreen(),
+    AnimatedBuilder(
+      animation: AppSettings.instance,
+      builder: (_, _) => MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.current,
+        home: const SettingsScreen(),
+      ),
     ),
   );
 }
 
 BoxDecoration _cardDecoration() => BoxDecoration(
-  color: _kCard,
-  borderRadius: BorderRadius.circular(16),
-  boxShadow: [
-    BoxShadow(
-      color: Colors.black.withAlpha(10),
-      blurRadius: 12,
-      offset: const Offset(0, 2),
-    ),
-  ],
-);
+      color: _kCard,
+      borderRadius: BorderRadius.circular(16),
+      border: _p.isDark ? Border.all(color: _p.border, width: 0.8) : null,
+      boxShadow: _p.isDark
+          ? null
+          : [
+              BoxShadow(
+                color: Colors.black.withAlpha(10),
+                blurRadius: 12,
+                offset: const Offset(0, 2),
+              ),
+            ],
+    );
 
 // ─────────────────────── Data pilihan tema ───────────────────────
 class _ThemeOption {
-  final String name;
-  final String type;
+  final String nameId;
+  final String nameEn;
+  final String typeId;
+  final String typeEn;
   final Color previewBg;
   final Color previewInk;
 
   const _ThemeOption({
-    required this.name,
-    required this.type,
+    required this.nameId,
+    required this.nameEn,
+    required this.typeId,
+    required this.typeEn,
     required this.previewBg,
     required this.previewInk,
   });
+
+  String get name => AppStrings.t(nameId, nameEn);
+  String get type => AppStrings.t(typeId, typeEn);
 }
 
 const _themeOptions = [
   _ThemeOption(
-    name: 'Kertas Hangat',
-    type: 'Kertas',
+    nameId: 'Kertas Hangat',
+    nameEn: 'Warm Paper',
+    typeId: 'Kertas',
+    typeEn: 'Paper',
     previewBg: Color(0xFFF7F7F5),
     previewInk: Color(0xFF2A2A28),
   ),
   _ThemeOption(
-    name: 'Gelap Lilin',
-    type: 'Sepia',
+    nameId: 'Gelap Lilin',
+    nameEn: 'Warm Sepia',
+    typeId: 'Sepia',
+    typeEn: 'Sepia',
     previewBg: Color(0xFFF5EBD3),
     previewInk: Color(0xFF4A3F2A),
   ),
   _ThemeOption(
-    name: 'Malam Pekat',
-    type: 'OLED',
+    nameId: 'Malam Pekat',
+    nameEn: 'Deep Night',
+    typeId: 'OLED',
+    typeEn: 'OLED',
     previewBg: Colors.black,
     previewInk: Colors.white,
   ),
 ];
 
-const _languages = ['Bahasa Indonesia', 'English'];
+const _languages = [
+  (code: 'id', label: 'Bahasa Indonesia'),
+  (code: 'en', label: 'English'),
+];
 
 // ─────────────────────── Settings Screen ───────────────────────
 class SettingsScreen extends StatefulWidget {
@@ -96,18 +123,29 @@ class SettingsScreen extends StatefulWidget {
   /// Jika null, layar ini hanya menjalankan simulasi (demo).
   final ChangePasswordCallback? onChangePassword;
 
-  const SettingsScreen({super.key, this.onLogout, this.onChangePassword});
+  final String userName;
+  final String userHandle;
+  final String userInitial;
+  final String? avatarUrl;
+  final VoidCallback? onEditProfile;
+
+  const SettingsScreen({
+    super.key,
+    this.onLogout,
+    this.onChangePassword,
+    this.userName = 'Agustina',
+    this.userHandle = '@agussmahtuah',
+    this.userInitial = 'A',
+    this.avatarUrl,
+    this.onEditProfile,
+  });
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  int _themeIndex = 0;
-  bool _themeSwitch = false;
-  bool _notifOn = true;
-  String _language = _languages.first;
-  String _passwordSubtitle = 'Terakhir diubah 3 bulan lalu';
+  bool _passwordChangedNow = false;
 
   void _snack(String message) {
     ScaffoldMessenger.of(context)
@@ -115,29 +153,37 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
-  void _soon() => _snack('Fitur ini segera hadir');
+  void _soon() => _snack(
+        AppStrings.t('Fitur ini segera hadir', 'This feature is coming soon'),
+      );
 
   Future<void> _changePassword() async {
     final ok = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: Colors.white,
+      backgroundColor: _kCard,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (_) => _ChangePasswordSheet(onSubmit: widget.onChangePassword),
     );
     if (ok == true && mounted) {
-      setState(() => _passwordSubtitle = 'Terakhir diubah baru saja');
-      _snack('Kata sandi berhasil diubah');
+      setState(() => _passwordChangedNow = true);
+      _snack(
+        AppStrings.t(
+          'Kata sandi berhasil diubah',
+          'Password changed successfully',
+        ),
+      );
     }
   }
 
   Future<void> _pickLanguage() async {
+    final currentCode = AppSettings.instance.languageCode;
     final picked = await showModalBottomSheet<String>(
       context: context,
-      backgroundColor: Colors.white,
+      backgroundColor: _kCard,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -148,8 +194,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Bahasa Aplikasi',
+              Text(
+                AppStrings.t('Bahasa Aplikasi', 'App Language'),
                 style: TextStyle(
                   fontFamily: _kSerif,
                   fontSize: 24,
@@ -162,35 +208,36 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   title: Text(
-                    lang,
-                    style: const TextStyle(
+                    lang.label,
+                    style: TextStyle(
                       fontFamily: _kSans,
                       fontSize: 16,
                       color: _kInk,
                     ),
                   ),
-                  trailing: lang == _language
-                      ? const Icon(Icons.check_rounded, color: _kInk)
+                  trailing: lang.code == currentCode
+                      ? Icon(Icons.check_rounded, color: _kInk)
                       : null,
-                  onTap: () => Navigator.pop(ctx, lang),
+                  onTap: () => Navigator.pop(ctx, lang.code),
                 ),
             ],
           ),
         ),
       ),
     );
-    if (picked != null && mounted) setState(() => _language = picked);
+    if (picked != null && mounted) {
+      await AppSettings.instance.setLanguageCode(picked);
+    }
   }
 
   Future<void> _confirmLogout() async {
     final ok = await showDialog<bool>(
       context: context,
-      barrierColor: Colors.black12,
+      barrierColor: Colors.black26,
       builder: (ctx) => BackdropFilter(
-        // Latar belakang diburamkan, sama seperti dialog Lupa Password
         filter: ImageFilter.blur(sigmaX: 6, sigmaY: 6),
         child: Dialog(
-          backgroundColor: Colors.white,
+          backgroundColor: _kCard,
           insetPadding: const EdgeInsets.symmetric(horizontal: 24),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(28),
@@ -201,48 +248,52 @@ class _SettingsScreenState extends State<SettingsScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // Tombol kembali (←) di kiri atas
                 Align(
                   alignment: Alignment.centerLeft,
                   child: IconButton(
                     onPressed: () => Navigator.pop(ctx, false),
-                    icon: const Icon(Icons.arrow_back, size: 20),
+                    icon: Icon(Icons.arrow_back, size: 20, color: _kInk),
                     padding: EdgeInsets.zero,
                     constraints: const BoxConstraints(),
                   ),
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  'Keluar dari akun?',
-                  style: AppTheme.serif(size: 26),
+                  AppStrings.t('Keluar dari akun?', 'Sign out of account?'),
+                  style: AppTheme.serif(size: 26, color: _kInk),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 12),
-                const Text(
-                  'Kamu perlu masuk lagi untuk melanjutkan membaca.',
-                  style: TextStyle(fontSize: 14, color: AppTheme.muted),
+                Text(
+                  AppStrings.t(
+                    'Kamu perlu masuk lagi untuk melanjutkan membaca.',
+                    'You will need to sign in again to continue reading.',
+                  ),
+                  style: TextStyle(fontSize: 14, color: _kMuted),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 24),
-                // Tombol utama: hitam (mengikuti tema TaleMark)
                 ElevatedButton.icon(
                   onPressed: () => Navigator.pop(ctx, true),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: _p.surfaceStrong,
+                    foregroundColor: _p.onPrimary,
+                  ),
                   icon: const Icon(Icons.logout_rounded, size: 18),
-                  label: const Text('Ya, keluar'),
+                  label: Text(AppStrings.t('Ya, keluar', 'Yes, sign out')),
                 ),
                 const SizedBox(height: 8),
-                // Tombol kedua: abu-abu
                 TextButton(
                   onPressed: () => Navigator.pop(ctx, false),
                   style: TextButton.styleFrom(
-                    backgroundColor: AppTheme.fieldColor,
-                    foregroundColor: Colors.black,
+                    backgroundColor: _kInset,
+                    foregroundColor: _kInk,
                     padding: const EdgeInsets.symmetric(vertical: 16),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(8),
                     ),
                   ),
-                  child: const Text('Tetap masuk'),
+                  child: Text(AppStrings.t('Tetap masuk', 'Stay signed in')),
                 ),
               ],
             ),
@@ -254,7 +305,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
       if (widget.onLogout != null) {
         widget.onLogout!();
       } else {
-        _snack('Berhasil keluar (demo)');
+        _snack(
+          AppStrings.t('Berhasil keluar (demo)', 'Signed out (demo)'),
+        );
       }
     }
   }
@@ -263,7 +316,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     showDialog(
       context: context,
       builder: (ctx) => Dialog(
-        backgroundColor: Colors.white,
+        backgroundColor: _kCard,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(24, 24, 24, 20),
@@ -277,10 +330,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   color: _kInset,
                   borderRadius: BorderRadius.circular(14),
                 ),
-                child: const Icon(Icons.auto_stories_outlined, size: 28, color: _kInk),
+                child: Icon(
+                  Icons.auto_stories_outlined,
+                  size: 28,
+                  color: _kInk,
+                ),
               ),
               const SizedBox(height: 14),
-              const Text(
+              Text(
                 'TaleMark',
                 style: TextStyle(
                   fontFamily: _kSerif,
@@ -290,8 +347,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
               const SizedBox(height: 4),
-              const Text(
-                'Edisi Cetak Ke-IV  •  v2.4.0',
+              Text(
+                AppStrings.t(
+                  'Edisi Cetak Ke-IV  •  v2.4.0',
+                  'Fourth Print Edition  •  v2.4.0',
+                ),
                 style: TextStyle(
                   fontFamily: _kSans,
                   fontSize: 13,
@@ -299,10 +359,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
               const SizedBox(height: 16),
-              const Text(
-                'TaleMark adalah aplikasi pelacak bacaan dan catatan literasi personal. '
-                'Dirancang untuk pembaca yang ingin mendokumentasikan perjalanan membaca '
-                'mereka dengan cara yang bermakna.',
+              Text(
+                AppStrings.t(
+                  'TaleMark adalah aplikasi pelacak bacaan dan catatan literasi personal. '
+                      'Dirancang untuk pembaca yang ingin mendokumentasikan perjalanan membaca '
+                      'mereka dengan cara yang bermakna.',
+                  'TaleMark is a personal reading tracker and literacy journal app. '
+                      'Designed for readers who want to document their reading journey '
+                      'in a meaningful way.',
+                ),
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontFamily: _kSans,
@@ -324,7 +389,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       borderRadius: BorderRadius.circular(12),
                     ),
                   ),
-                  child: const Text('Tutup'),
+                  child: Text(AppStrings.t('Tutup', 'Close')),
                 ),
               ),
             ],
@@ -338,7 +403,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: _kCard,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -356,14 +421,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 width: 40,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFE0E0DE),
+                  color: _kSwitchOff,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
             ),
             const SizedBox(height: 20),
-            const Text(
-              'Panduan Komunitas & Syarat',
+            Text(
+              AppStrings.t(
+                'Panduan Komunitas & Syarat',
+                'Community Guidelines & Terms',
+              ),
               style: TextStyle(
                 fontFamily: _kSerif,
                 fontSize: 24,
@@ -372,36 +440,86 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ),
             const SizedBox(height: 8),
-            const Text(
-              'Terakhir diperbarui: Oktober 2026',
-              style: TextStyle(
-                fontFamily: _kSans,
-                fontSize: 13,
-                color: _kSub,
+            Text(
+              AppStrings.t(
+                'Terakhir diperbarui: Oktober 2026',
+                'Last updated: October 2026',
               ),
+              style: TextStyle(fontFamily: _kSans, fontSize: 13, color: _kSub),
             ),
             const SizedBox(height: 20),
-            _guideSection('1. Etika Kurasi Catatan', [
-              'Kutipan harus berasal dari buku yang benar-benar Anda baca.',
-              'Sertakan nomor halaman jika memungkinkan.',
-              'Berikan atribusi yang tepat kepada penulis.',
-            ]),
-            _guideSection('2. Konten yang Dilarang', [
-              'Spoiler tanpa peringatan yang jelas.',
-              'Ujaran kebencian atau diskriminasi.',
-              'Spam atau promosi berlebihan.',
-              'Plagiarisme atau pelanggaran hak cipta.',
-            ]),
-            _guideSection('3. Interaksi Komunitas', [
-              'Bersikap sopan dan menghargai pendapat pembaca lain.',
-              'Diskusi harus konstruktif dan relevan.',
-              'Gunakan fitur laporan untuk konten yang melanggar.',
-            ]),
-            _guideSection('4. Privasi & Data', [
-              'TaleMark menghormati privasi data pembaca.',
-              'Data bacaan Anda tidak dibagikan tanpa izin.',
-              'Anda dapat menghapus akun kapan saja.',
-            ]),
+            _guideSection(
+              AppStrings.t('1. Etika Kurasi Catatan', '1. Note Curation Ethics'),
+              [
+                AppStrings.t(
+                  'Kutipan harus berasal dari buku yang benar-benar Anda baca.',
+                  'Quotes must come from books you have actually read.',
+                ),
+                AppStrings.t(
+                  'Sertakan nomor halaman jika memungkinkan.',
+                  'Include page numbers whenever possible.',
+                ),
+                AppStrings.t(
+                  'Berikan atribusi yang tepat kepada penulis.',
+                  'Give proper attribution to the author.',
+                ),
+              ],
+            ),
+            _guideSection(
+              AppStrings.t('2. Konten yang Dilarang', '2. Prohibited Content'),
+              [
+                AppStrings.t(
+                  'Spoiler tanpa peringatan yang jelas.',
+                  'Spoilers without clear warnings.',
+                ),
+                AppStrings.t(
+                  'Ujaran kebencian atau diskriminasi.',
+                  'Hate speech or discrimination.',
+                ),
+                AppStrings.t(
+                  'Spam atau promosi berlebihan.',
+                  'Spam or excessive promotion.',
+                ),
+                AppStrings.t(
+                  'Plagiarisme atau pelanggaran hak cipta.',
+                  'Plagiarism or copyright infringement.',
+                ),
+              ],
+            ),
+            _guideSection(
+              AppStrings.t('3. Interaksi Komunitas', '3. Community Interaction'),
+              [
+                AppStrings.t(
+                  'Bersikap sopan dan menghargai pendapat pembaca lain.',
+                  'Be polite and respect other readers\' opinions.',
+                ),
+                AppStrings.t(
+                  'Diskusi harus konstruktif dan relevan.',
+                  'Discussions must remain constructive and relevant.',
+                ),
+                AppStrings.t(
+                  'Gunakan fitur laporan untuk konten yang melanggar.',
+                  'Use the report feature for violating content.',
+                ),
+              ],
+            ),
+            _guideSection(
+              AppStrings.t('4. Privasi & Data', '4. Privacy & Data'),
+              [
+                AppStrings.t(
+                  'TaleMark menghormati privasi data pembaca.',
+                  'TaleMark respects reader data privacy.',
+                ),
+                AppStrings.t(
+                  'Data bacaan Anda tidak dibagikan tanpa izin.',
+                  'Your reading data is never shared without permission.',
+                ),
+                AppStrings.t(
+                  'Anda dapat menghapus akun kapan saja.',
+                  'You can delete your account at any time.',
+                ),
+              ],
+            ),
             const SizedBox(height: 16),
             SizedBox(
               width: double.infinity,
@@ -415,7 +533,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     borderRadius: BorderRadius.circular(12),
                   ),
                 ),
-                child: const Text('Saya Mengerti'),
+                child: Text(AppStrings.t('Saya Mengerti', 'I Understand')),
               ),
             ),
           ],
@@ -432,7 +550,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         children: [
           Text(
             title,
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: _kSans,
               fontSize: 16,
               fontWeight: FontWeight.w600,
@@ -446,11 +564,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('• ', style: TextStyle(fontSize: 14, color: _kBody)),
+                  Text(
+                    '• ',
+                    style: TextStyle(fontSize: 14, color: _kBody),
+                  ),
                   Expanded(
                     child: Text(
                       item,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontFamily: _kSans,
                         fontSize: 14,
                         height: 1.5,
@@ -468,95 +589,129 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: _kBg,
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(22, 8, 22, 40),
-          children: [
-            _buildTopBar(),
-            const SizedBox(height: 8),
-            _buildProfileCard(),
-            const SizedBox(height: 32),
+    return AnimatedBuilder(
+      animation: AppSettings.instance,
+      builder: (context, _) {
+        final settings = AppSettings.instance;
+        final currentLangLabel = settings.isEnglish
+            ? 'English'
+            : 'Bahasa Indonesia';
+        final passwordSubtitle = _passwordChangedNow
+            ? AppStrings.t('Terakhir diubah baru saja', 'Last changed just now')
+            : AppStrings.t(
+                'Terakhir diubah 3 bulan lalu',
+                'Last changed 3 months ago',
+              );
 
-            const _SectionLabel('PREFERENSI MEMBACA & TAMPILAN'),
-            _SettingsCard(
+        return Scaffold(
+          backgroundColor: _kBg,
+          body: SafeArea(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(22, 8, 22, 40),
               children: [
-                _buildThemeBlock(),
-                _SettingRow(
-                  icon: Icons.translate_rounded,
-                  title: 'Bahasa',
-                  trailing: _LanguagePill(label: _language),
-                  showChevron: true,
-                  onTap: _pickLanguage,
-                ),
-              ],
-            ),
-            const SizedBox(height: 32),
+                _buildTopBar(),
+                const SizedBox(height: 8),
+                _buildProfileCard(),
+                const SizedBox(height: 32),
 
-            const _SectionLabel('KEAMANAN AKUN'),
-            _SettingsCard(
-              children: [
-                _SettingRow(
-                  icon: Icons.lock_outline_rounded,
-                  title: 'Ganti Kata Sandi',
-                  subtitle: _passwordSubtitle,
-                  showChevron: true,
-                  onTap: _changePassword,
-                ),
-              ],
-            ),
-            const SizedBox(height: 32),
-
-            const _SectionLabel('PUSTAKA'),
-            _SettingsCard(
-              children: [
-                _SettingRow(
-                  icon: Icons.alarm_rounded,
-                  title: 'Notifikasi',
-                  trailing: _Toggle(
-                    value: _notifOn,
-                    onChanged: (v) => setState(() => _notifOn = v),
+                _SectionLabel(
+                  AppStrings.t(
+                    'PREFERENSI MEMBACA & TAMPILAN',
+                    'READING & APPEARANCE PREFERENCES',
                   ),
-                  onTap: () => setState(() => _notifOn = !_notifOn),
                 ),
-              ],
-            ),
-            const SizedBox(height: 32),
-
-            const _SectionLabel('TENTANG & DUKUNGAN'),
-            _SettingsCard(
-              children: [
-                _SettingRow(
-                  icon: Icons.auto_stories_outlined,
-                  title: 'Tentang TaleMark',
-                  subtitle: 'Edisi Cetak Ke-IV',
-                  trailing: const Text(
-                    'v2.4.0',
-                    style: TextStyle(
-                      fontFamily: _kSans,
-                      fontSize: 14,
-                      color: _kSub,
+                _SettingsCard(
+                  children: [
+                    _buildThemeBlock(settings),
+                    _SettingRow(
+                      icon: Icons.translate_rounded,
+                      title: AppStrings.t('Bahasa', 'Language'),
+                      trailing: _LanguagePill(label: currentLangLabel),
+                      showChevron: true,
+                      onTap: _pickLanguage,
                     ),
-                  ),
-                  showChevron: true,
-                  onTap: _showAbout,
+                  ],
                 ),
-                _SettingRow(
-                  icon: Icons.menu_book_outlined,
-                  title: 'Panduan Komunitas & Syarat',
-                  subtitle: 'Etika kurasi catatan buku',
-                  showChevron: true,
-                  onTap: _showGuidelines,
+                const SizedBox(height: 32),
+
+                _SectionLabel(
+                  AppStrings.t('KEAMANAN AKUN', 'ACCOUNT SECURITY'),
                 ),
+                _SettingsCard(
+                  children: [
+                    _SettingRow(
+                      icon: Icons.lock_outline_rounded,
+                      title: AppStrings.t('Ganti Kata Sandi', 'Change Password'),
+                      subtitle: passwordSubtitle,
+                      showChevron: true,
+                      onTap: _changePassword,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 32),
+
+                _SectionLabel(AppStrings.t('PUSTAKA', 'LIBRARY')),
+                _SettingsCard(
+                  children: [
+                    _SettingRow(
+                      icon: Icons.alarm_rounded,
+                      title: AppStrings.t('Notifikasi', 'Notifications'),
+                      trailing: _Toggle(
+                        value: settings.notifOn,
+                        onChanged: (v) => settings.setNotifOn(v),
+                      ),
+                      onTap: () => settings.setNotifOn(!settings.notifOn),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 32),
+
+                _SectionLabel(
+                  AppStrings.t('TENTANG & DUKUNGAN', 'ABOUT & SUPPORT'),
+                ),
+                _SettingsCard(
+                  children: [
+                    _SettingRow(
+                      icon: Icons.auto_stories_outlined,
+                      title: AppStrings.t('Tentang TaleMark', 'About TaleMark'),
+                      subtitle: AppStrings.t(
+                        'Edisi Cetak Ke-IV',
+                        'Fourth Print Edition',
+                      ),
+                      trailing: Text(
+                        'v2.4.0',
+                        style: TextStyle(
+                          fontFamily: _kSans,
+                          fontSize: 14,
+                          color: _kSub,
+                        ),
+                      ),
+                      showChevron: true,
+                      onTap: _showAbout,
+                    ),
+                    _SettingRow(
+                      icon: Icons.menu_book_outlined,
+                      title: AppStrings.t(
+                        'Panduan Komunitas & Syarat',
+                        'Community Guidelines & Terms',
+                      ),
+                      subtitle: AppStrings.t(
+                        'Etika kurasi catatan buku',
+                        'Book note curation ethics',
+                      ),
+                      showChevron: true,
+                      onTap: _showGuidelines,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 40),
+
+                _buildLogoutButton(),
               ],
             ),
-            const SizedBox(height: 40),
-
-            _buildLogoutButton(),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 
@@ -566,11 +721,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
       children: [
         IconButton(
           onPressed: () => Navigator.of(context).maybePop(),
-          icon: const Icon(Icons.chevron_left_rounded, size: 34, color: _kInk),
+          icon: Icon(Icons.chevron_left_rounded, size: 34, color: _kInk),
         ),
         const SizedBox(width: 6),
-        const Text(
-          'Pengaturan',
+        Text(
+          AppStrings.t('Pengaturan', 'Settings'),
           style: TextStyle(
             fontFamily: _kSerif,
             fontSize: 26,
@@ -590,19 +745,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
         type: MaterialType.transparency,
         child: InkWell(
           borderRadius: BorderRadius.circular(16),
-          onTap: _soon,
-          child: const Padding(
-            padding: EdgeInsets.fromLTRB(16, 14, 16, 14),
+          onTap: widget.onEditProfile ?? _soon,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
             child: Row(
               children: [
-                _Avatar(size: 54),
-                SizedBox(width: 16),
+                _Avatar(
+                  size: 54,
+                  initial: widget.userInitial,
+                  avatarUrl: widget.avatarUrl,
+                ),
+                const SizedBox(width: 16),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Agustina',
+                        widget.userName,
                         style: TextStyle(
                           fontFamily: _kSerif,
                           fontSize: 24,
@@ -611,9 +770,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           height: 1.1,
                         ),
                       ),
-                      SizedBox(height: 4),
+                      const SizedBox(height: 4),
                       Text(
-                        '@agussmahtuah  •  Pembaca sejak 2023',
+                        '${widget.userHandle}  •  ${AppStrings.t('Pembaca TaleMark', 'TaleMark Reader')}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
@@ -625,8 +784,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ],
                   ),
                 ),
-                SizedBox(width: 8),
-                Icon(Icons.chevron_right_rounded, size: 24, color: _kBody),
+                const SizedBox(width: 8),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: 24,
+                  color: _kBody,
+                ),
               ],
             ),
           ),
@@ -636,7 +799,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   // ── Blok Tema Tampilan (judul + switch + pilihan tema) ──
-  Widget _buildThemeBlock() {
+  Widget _buildThemeBlock(AppSettings settings) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
       child: Column(
@@ -644,14 +807,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
         children: [
           Row(
             children: [
-              const Icon(Icons.palette_outlined, size: 26, color: _kBody),
+              Icon(Icons.palette_outlined, size: 26, color: _kBody),
               const SizedBox(width: 16),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Tema Tampilan',
+                      AppStrings.t('Tema Tampilan', 'Appearance Theme'),
                       style: TextStyle(
                         fontFamily: _kSans,
                         fontSize: 17,
@@ -659,9 +822,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         color: _kInk,
                       ),
                     ),
-                    SizedBox(height: 2),
+                    const SizedBox(height: 2),
                     Text(
-                      'Pilihan nuansa membaca',
+                      AppStrings.t(
+                        'Pilihan nuansa membaca',
+                        'Choose your reading ambiance',
+                      ),
                       style: TextStyle(
                         fontFamily: _kSans,
                         fontSize: 14,
@@ -672,8 +838,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
               _Toggle(
-                value: _themeSwitch,
-                onChanged: (v) => setState(() => _themeSwitch = v),
+                value: settings.isDark,
+                onChanged: (v) => settings.toggleDarkMode(v),
               ),
             ],
           ),
@@ -685,8 +851,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
               for (int i = 0; i < _themeOptions.length; i++)
                 _ThemeTile(
                   option: _themeOptions[i],
-                  selected: _themeIndex == i,
-                  onTap: () => setState(() => _themeIndex = i),
+                  selected: settings.themeIndex == i,
+                  onTap: () => settings.setThemeIndex(i),
                 ),
             ],
           ),
@@ -698,20 +864,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
   // ── Tombol keluar ──
   Widget _buildLogoutButton() {
     return Material(
-      color: const Color(0xFFF1F1EF),
+      color: _kInset,
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
         onTap: _confirmLogout,
-        child: const SizedBox(
+        child: SizedBox(
           height: 58,
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Icon(Icons.logout_rounded, size: 22, color: _kDanger),
-              SizedBox(width: 12),
+              const SizedBox(width: 12),
               Text(
-                'Keluar dari Akun',
+                AppStrings.t('Keluar dari Akun', 'Sign Out'),
                 style: TextStyle(
                   fontFamily: _kSans,
                   fontSize: 17,
@@ -757,7 +923,6 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
     super.dispose();
   }
 
-  // Kekuatan kata sandi: 1 = lemah, 2 = sedang, 3 = kuat
   int _strength(String p) {
     int score = 0;
     if (p.length >= 8) score++;
@@ -769,23 +934,47 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
   }
 
   String? _validateCurrent(String? v) {
-    if (v == null || v.isEmpty) return 'Masukkan kata sandi saat ini';
+    if (v == null || v.isEmpty) {
+      return AppStrings.t(
+        'Masukkan kata sandi saat ini',
+        'Enter your current password',
+      );
+    }
     return null;
   }
 
   String? _validateNew(String? v) {
-    if (v == null || v.isEmpty) return 'Masukkan kata sandi baru';
-    if (v.length < 8) return 'Minimal 8 karakter';
-    if (!RegExp(r'[A-Za-z]').hasMatch(v) || !RegExp(r'\d').hasMatch(v)) {
-      return 'Harus mengandung huruf dan angka';
+    if (v == null || v.isEmpty) {
+      return AppStrings.t('Masukkan kata sandi baru', 'Enter a new password');
     }
-    if (v == _currentC.text) return 'Tidak boleh sama dengan kata sandi lama';
+    if (v.length < 8) {
+      return AppStrings.t('Minimal 8 karakter', 'Minimum 8 characters');
+    }
+    if (!RegExp(r'[A-Za-z]').hasMatch(v) || !RegExp(r'\d').hasMatch(v)) {
+      return AppStrings.t(
+        'Harus mengandung huruf dan angka',
+        'Must contain both letters and numbers',
+      );
+    }
+    if (v == _currentC.text) {
+      return AppStrings.t(
+        'Tidak boleh sama dengan kata sandi lama',
+        'Must be different from your current password',
+      );
+    }
     return null;
   }
 
   String? _validateConfirm(String? v) {
-    if (v == null || v.isEmpty) return 'Ulangi kata sandi baru';
-    if (v != _newC.text) return 'Konfirmasi kata sandi tidak cocok';
+    if (v == null || v.isEmpty) {
+      return AppStrings.t('Ulangi kata sandi baru', 'Re-enter new password');
+    }
+    if (v != _newC.text) {
+      return AppStrings.t(
+        'Konfirmasi kata sandi tidak cocok',
+        'Password confirmation does not match',
+      );
+    }
     return null;
   }
 
@@ -801,11 +990,13 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
       if (cb != null) {
         error = await cb(_currentC.text, _newC.text);
       } else {
-        // Mode demo: simulasi proses ke server
         await Future.delayed(const Duration(milliseconds: 800));
       }
     } catch (_) {
-      error = 'Terjadi kesalahan. Coba lagi.';
+      error = AppStrings.t(
+        'Terjadi kesalahan. Coba lagi.',
+        'Something went wrong. Please try again.',
+      );
     }
 
     if (!mounted) return;
@@ -846,22 +1037,22 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
       textInputAction: action,
       autocorrect: false,
       enableSuggestions: false,
-      style: const TextStyle(fontFamily: _kSans, fontSize: 15, color: _kInk),
+      style: TextStyle(fontFamily: _kSans, fontSize: 15, color: _kInk),
       decoration: InputDecoration(
         labelText: label,
         filled: true,
         fillColor: _kInset,
-        labelStyle: const TextStyle(
+        labelStyle: TextStyle(
           fontFamily: _kSans,
           fontSize: 14,
           color: _kMuted,
         ),
-        floatingLabelStyle: const TextStyle(
+        floatingLabelStyle: TextStyle(
           fontFamily: _kSans,
           fontSize: 14,
           color: _kInk,
         ),
-        errorStyle: const TextStyle(
+        errorStyle: TextStyle(
           fontFamily: _kSans,
           fontSize: 12,
           color: _kDanger,
@@ -893,7 +1084,11 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
 
     final s = _strength(_newC.text);
     final colors = [_kDanger, _kWarn, _kOk];
-    final labels = ['Lemah', 'Sedang', 'Kuat'];
+    final labels = [
+      AppStrings.t('Lemah', 'Weak'),
+      AppStrings.t('Sedang', 'Medium'),
+      AppStrings.t('Kuat', 'Strong'),
+    ];
     final color = colors[s - 1];
 
     return Padding(
@@ -944,7 +1139,6 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Handle
             Center(
               child: Container(
                 width: 40,
@@ -956,13 +1150,11 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
               ),
             ),
             const SizedBox(height: 18),
-
-            // Judul
             Row(
               children: [
-                const Expanded(
+                Expanded(
                   child: Text(
-                    'Ganti Kata Sandi',
+                    AppStrings.t('Ganti Kata Sandi', 'Change Password'),
                     style: TextStyle(
                       fontFamily: _kSerif,
                       fontSize: 26,
@@ -973,13 +1165,20 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
                 ),
                 IconButton(
                   onPressed: _loading ? null : () => Navigator.pop(context),
-                  icon: const Icon(Icons.close_rounded, size: 22, color: _kBody),
+                  icon: Icon(
+                    Icons.close_rounded,
+                    size: 22,
+                    color: _kBody,
+                  ),
                 ),
               ],
             ),
             const SizedBox(height: 4),
-            const Text(
-              'Gunakan minimal 8 karakter dengan kombinasi huruf dan angka.',
+            Text(
+              AppStrings.t(
+                'Gunakan minimal 8 karakter dengan kombinasi huruf dan angka.',
+                'Use at least 8 characters with a combination of letters and numbers.',
+              ),
               style: TextStyle(
                 fontFamily: _kSans,
                 fontSize: 14,
@@ -988,20 +1187,16 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
               ),
             ),
             const SizedBox(height: 20),
-
-            // Kata sandi saat ini
             _field(
-              label: 'Kata sandi saat ini',
+              label: AppStrings.t('Kata sandi saat ini', 'Current password'),
               controller: _currentC,
               visible: _showCurrent,
               onToggle: () => setState(() => _showCurrent = !_showCurrent),
               validator: _validateCurrent,
             ),
             const SizedBox(height: 14),
-
-            // Kata sandi baru
             _field(
-              label: 'Kata sandi baru',
+              label: AppStrings.t('Kata sandi baru', 'New password'),
               controller: _newC,
               visible: _showNew,
               onToggle: () => setState(() => _showNew = !_showNew),
@@ -1010,10 +1205,11 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
             ),
             _buildStrength(),
             const SizedBox(height: 14),
-
-            // Konfirmasi
             _field(
-              label: 'Konfirmasi kata sandi baru',
+              label: AppStrings.t(
+                'Konfirmasi kata sandi baru',
+                'Confirm new password',
+              ),
               controller: _confirmC,
               visible: _showConfirm,
               onToggle: () => setState(() => _showConfirm = !_showConfirm),
@@ -1021,8 +1217,6 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
               action: TextInputAction.done,
               onSubmitted: (_) => _submit(),
             ),
-
-            // Pesan error dari server
             if (_serverError != null) ...[
               const SizedBox(height: 14),
               Container(
@@ -1031,12 +1225,14 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
                   vertical: 12,
                 ),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFDECEA),
+                  color: _p.isDark
+                      ? _kDanger.withAlpha(32)
+                      : const Color(0xFFFDECEA),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Row(
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.error_outline_rounded,
                       size: 18,
                       color: _kDanger,
@@ -1045,7 +1241,7 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
                     Expanded(
                       child: Text(
                         _serverError!,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontFamily: _kSans,
                           fontSize: 13,
                           color: _kDanger,
@@ -1057,15 +1253,13 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
               ),
             ],
             const SizedBox(height: 22),
-
-            // Tombol simpan
             ElevatedButton(
               onPressed: _loading ? null : _submit,
               style: ElevatedButton.styleFrom(
-                backgroundColor: _kInk,
-                foregroundColor: Colors.white,
-                disabledBackgroundColor: _kInk.withAlpha(150),
-                disabledForegroundColor: Colors.white,
+                backgroundColor: _p.surfaceStrong,
+                foregroundColor: _p.onPrimary,
+                disabledBackgroundColor: _p.surfaceStrong.withAlpha(150),
+                disabledForegroundColor: _p.onPrimary,
                 elevation: 0,
                 minimumSize: const Size.fromHeight(54),
                 shape: RoundedRectangleBorder(
@@ -1078,19 +1272,19 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
                 ),
               ),
               child: _loading
-                  ? const SizedBox(
+                  ? SizedBox(
                       width: 20,
                       height: 20,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        color: Colors.white,
+                        color: _p.onPrimary,
                       ),
                     )
-                  : const Text('Simpan Kata Sandi'),
+                  : Text(
+                      AppStrings.t('Simpan Kata Sandi', 'Save Password'),
+                    ),
             ),
             const SizedBox(height: 8),
-
-            // Tombol batal
             TextButton(
               onPressed: _loading ? null : () => Navigator.pop(context),
               style: TextButton.styleFrom(
@@ -1102,7 +1296,7 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
                   fontWeight: FontWeight.w500,
                 ),
               ),
-              child: const Text('Batal'),
+              child: Text(AppStrings.t('Batal', 'Cancel')),
             ),
           ],
         ),
@@ -1123,7 +1317,7 @@ class _SectionLabel extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(6, 0, 0, 12),
       child: Text(
         text,
-        style: const TextStyle(
+        style: TextStyle(
           fontFamily: _kSans,
           fontSize: 13,
           fontWeight: FontWeight.w600,
@@ -1135,7 +1329,6 @@ class _SectionLabel extends StatelessWidget {
   }
 }
 
-/// Kartu putih yang memisahkan setiap anak dengan garis tipis.
 class _SettingsCard extends StatelessWidget {
   final List<Widget> children;
 
@@ -1152,8 +1345,7 @@ class _SettingsCard extends StatelessWidget {
           child: Column(
             children: [
               for (int i = 0; i < children.length; i++) ...[
-                if (i > 0)
-                  const Divider(height: 1, thickness: 1, color: _kDivider),
+                if (i > 0) Divider(height: 1, thickness: 1, color: _kDivider),
                 children[i],
               ],
             ],
@@ -1197,7 +1389,7 @@ class _SettingRow extends StatelessWidget {
                 children: [
                   Text(
                     title,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontFamily: _kSans,
                       fontSize: 17,
                       fontWeight: FontWeight.w500,
@@ -1208,7 +1400,7 @@ class _SettingRow extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       subtitle!,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontFamily: _kSans,
                         fontSize: 14,
                         height: 1.4,
@@ -1222,7 +1414,7 @@ class _SettingRow extends StatelessWidget {
             if (trailing != null) ...[const SizedBox(width: 10), trailing!],
             if (showChevron) ...[
               const SizedBox(width: 6),
-              const Icon(Icons.chevron_right_rounded, size: 24, color: _kBody),
+              Icon(Icons.chevron_right_rounded, size: 24, color: _kBody),
             ],
           ],
         ),
@@ -1241,17 +1433,17 @@ class _LanguagePill extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
-        color: _kInset, // warna latar box
-        borderRadius: BorderRadius.circular(8), // lengkung sudut
+        color: _kInset,
+        borderRadius: BorderRadius.circular(8),
       ),
       child: Text(
         label,
         maxLines: 1,
         softWrap: false,
         overflow: TextOverflow.ellipsis,
-        style: const TextStyle(
+        style: TextStyle(
           fontFamily: _kSans,
-          fontSize: 13, // ukuran teks
+          fontSize: 13,
           fontWeight: FontWeight.w500,
           height: 1.2,
           color: _kInk,
@@ -1272,9 +1464,15 @@ class _Toggle extends StatelessWidget {
     return Switch(
       value: value,
       onChanged: onChanged,
-      thumbColor: const WidgetStatePropertyAll(Colors.white),
+      thumbColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.selected)
+            ? _p.onPrimary
+            : (_p.isDark ? _p.ink : Colors.white),
+      ),
       trackColor: WidgetStateProperty.resolveWith(
-        (states) => states.contains(WidgetState.selected) ? _kInk : _kSwitchOff,
+        (states) => states.contains(WidgetState.selected)
+            ? _p.surfaceStrong
+            : _kSwitchOff,
       ),
       trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
     );
@@ -1300,8 +1498,9 @@ class _ThemeTile extends StatelessWidget {
         duration: const Duration(milliseconds: 180),
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
-          color: selected ? const Color(0xFFE9E5DE) : _kInset,
+          color: selected ? _p.selectedTileBg : _kInset,
           borderRadius: BorderRadius.circular(12),
+          border: selected ? Border.all(color: _p.ink, width: 1.2) : null,
         ),
         child: IntrinsicWidth(
           child: Column(
@@ -1313,6 +1512,7 @@ class _ThemeTile extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: option.previewBg,
                   borderRadius: BorderRadius.circular(6),
+                  border: Border.all(color: _p.border, width: 0.6),
                 ),
                 child: Text(
                   'Aa',
@@ -1336,9 +1536,9 @@ class _ThemeTile extends StatelessWidget {
               ),
               const SizedBox(height: 2),
               Text(
-                selected ? 'Aktif' : option.type,
+                selected ? AppStrings.t('Aktif', 'Active') : option.type,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: _kSans,
                   fontSize: 11,
                   color: _kSub,
@@ -1354,16 +1554,18 @@ class _ThemeTile extends StatelessWidget {
 
 class _Avatar extends StatelessWidget {
   final double size;
+  final String initial;
+  final String? avatarUrl;
 
-  const _Avatar({required this.size});
+  const _Avatar({required this.size, this.initial = 'A', this.avatarUrl});
 
   @override
   Widget build(BuildContext context) {
     final fallback = Container(
-      color: const Color(0xFFDADAD5),
+      color: _p.track,
       alignment: Alignment.center,
       child: Text(
-        'A',
+        initial,
         style: TextStyle(
           fontFamily: _kSerif,
           fontSize: size * 0.45,
@@ -1381,11 +1583,13 @@ class _Avatar extends StatelessWidget {
         children: [
           Positioned.fill(
             child: ClipOval(
-              child: Image.asset(
-                'assets/images/avatar.png',
-                fit: BoxFit.cover,
-                errorBuilder: (ctx, err, stack) => fallback,
-              ),
+              child: avatarUrl != null && avatarUrl!.isNotEmpty
+                  ? Image.network(
+                      avatarUrl!,
+                      fit: BoxFit.cover,
+                      errorBuilder: (ctx, err, stack) => fallback,
+                    )
+                  : fallback,
             ),
           ),
           Positioned(
@@ -1395,14 +1599,14 @@ class _Avatar extends StatelessWidget {
               width: 22,
               height: 22,
               decoration: BoxDecoration(
-                color: _kInk,
+                color: _p.surfaceStrong,
                 shape: BoxShape.circle,
-                border: Border.all(color: Colors.white, width: 2),
+                border: Border.all(color: _kCard, width: 2),
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.check_rounded,
                 size: 12,
-                color: Colors.white,
+                color: _p.onPrimary,
               ),
             ),
           ),

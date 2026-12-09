@@ -1,12 +1,13 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import '../app_theme.dart';
+import '../l10n/app_strings.dart';
 import 'auth_widgets.dart';
 
 Future<void> showForgotPasswordDialog(BuildContext context) {
   return showDialog<void>(
     context: context,
-    barrierColor: Colors.black12,
+    barrierColor: Colors.black26,
     builder: (_) => BackdropFilter(
       filter: ImageFilter.blur(sigmaX: 6, sigmaY: 6),
       child: const _ForgotPasswordDialog(),
@@ -63,43 +64,85 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
       final messenger = ScaffoldMessenger.of(context);
       Navigator.pop(context);
       messenger.showSnackBar(
-        const SnackBar(content: Text('Kata sandi berhasil diubah')),
+        SnackBar(
+          content: Text(
+            AppStrings.t(
+              'Kata sandi berhasil diubah',
+              'Password changed successfully',
+            ),
+          ),
+        ),
       );
     }
   }
 
-  Widget _label(String text) =>
-      Text(text, style: const TextStyle(fontSize: 11, color: Colors.black));
+  Widget _label(String text, Color ink) =>
+      Text(text, style: TextStyle(fontSize: 11, color: ink));
 
-  List<Widget> _buildStep() {
+  List<Widget> _buildStep(AppPalette p) {
     switch (_step) {
       case 0:
         return [
-          _label('Input your account email'),
+          _label(
+            AppStrings.tr(
+              context,
+              'Masukkan email akun Anda',
+              'Input your account email',
+            ),
+            p.ink,
+          ),
           const SizedBox(height: 8),
           TextFormField(
             key: const ValueKey('email'),
             controller: _emailController,
             keyboardType: TextInputType.emailAddress,
-            decoration: const InputDecoration(hintText: 'Your Email'),
+            style: TextStyle(color: p.ink),
+            decoration: InputDecoration(
+              hintText: AppStrings.tr(context, 'Email Anda', 'Your Email'),
+              hintStyle: TextStyle(color: p.muted),
+              fillColor: p.inset,
+            ),
             validator: (String? value) {
-              if (value == null || value.isEmpty) return 'Email tidak boleh kosong';
-              if (!value.contains('@')) return 'Format email tidak valid';
+              if (value == null || value.isEmpty) {
+                return AppStrings.t(
+                  'Email tidak boleh kosong',
+                  'Email cannot be empty',
+                );
+              }
+              if (!value.contains('@')) {
+                return AppStrings.t(
+                  'Format email tidak valid',
+                  'Invalid email format',
+                );
+              }
               return null;
             },
           ),
         ];
       case 1:
         return [
-          _label('Enter code'),
+          _label(
+            AppStrings.tr(context, 'Masukkan kode', 'Enter code'),
+            p.ink,
+          ),
           const SizedBox(height: 8),
           TextFormField(
             key: const ValueKey('code'),
             controller: _codeController,
             keyboardType: TextInputType.number,
-            decoration: const InputDecoration(hintText: 'Code'),
+            style: TextStyle(color: p.ink),
+            decoration: InputDecoration(
+              hintText: AppStrings.tr(context, 'Kode', 'Code'),
+              hintStyle: TextStyle(color: p.muted),
+              fillColor: p.inset,
+            ),
             validator: (String? value) {
-              if (value == null || value.isEmpty) return 'Kode tidak boleh kosong';
+              if (value == null || value.isEmpty) {
+                return AppStrings.t(
+                  'Kode tidak boleh kosong',
+                  'Code cannot be empty',
+                );
+              }
               return null;
             },
           ),
@@ -110,19 +153,40 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
             key: const ValueKey('new'),
             controller: _newPasswordController,
             obscureText: _obscureNew,
-            onChanged: (value) => setState(() => _hasMinLength = value.length >= 8),
+            style: TextStyle(color: p.ink),
+            onChanged: (value) =>
+                setState(() => _hasMinLength = value.length >= 8),
             decoration: InputDecoration(
-              hintText: 'New Password',
+              hintText: AppStrings.tr(
+                context,
+                'Kata Sandi Baru',
+                'New Password',
+              ),
+              hintStyle: TextStyle(color: p.muted),
+              fillColor: p.inset,
               suffixIcon: IconButton(
-                icon: Icon(_obscureNew
-                    ? Icons.visibility_off_outlined
-                    : Icons.visibility_outlined),
+                icon: Icon(
+                  _obscureNew
+                      ? Icons.visibility_off_outlined
+                      : Icons.visibility_outlined,
+                  color: p.muted,
+                ),
                 onPressed: () => setState(() => _obscureNew = !_obscureNew),
               ),
             ),
             validator: (String? value) {
-              if (value == null || value.isEmpty) return 'Kata sandi tidak boleh kosong';
-              if (value.length < 8) return 'Minimal 8 karakter';
+              if (value == null || value.isEmpty) {
+                return AppStrings.t(
+                  'Kata sandi tidak boleh kosong',
+                  'Password cannot be empty',
+                );
+              }
+              if (value.length < 8) {
+                return AppStrings.t(
+                  'Minimal 8 karakter',
+                  'Minimum 8 characters',
+                );
+              }
               return null;
             },
           ),
@@ -133,19 +197,39 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
             key: const ValueKey('confirm'),
             controller: _confirmController,
             obscureText: _obscureConfirm,
+            style: TextStyle(color: p.ink),
             decoration: InputDecoration(
-              hintText: 'Re-type New Password',
+              hintText: AppStrings.tr(
+                context,
+                'Ketik Ulang Kata Sandi Baru',
+                'Re-type New Password',
+              ),
+              hintStyle: TextStyle(color: p.muted),
+              fillColor: p.inset,
               suffixIcon: IconButton(
-                icon: Icon(_obscureConfirm
-                    ? Icons.visibility_off_outlined
-                    : Icons.visibility_outlined),
+                icon: Icon(
+                  _obscureConfirm
+                      ? Icons.visibility_off_outlined
+                      : Icons.visibility_outlined,
+                  color: p.muted,
+                ),
                 onPressed: () =>
                     setState(() => _obscureConfirm = !_obscureConfirm),
               ),
             ),
             validator: (String? value) {
-              if (value == null || value.isEmpty) return 'Ketik ulang kata sandi';
-              if (value != _newPasswordController.text) return 'Kata sandi tidak sama';
+              if (value == null || value.isEmpty) {
+                return AppStrings.t(
+                  'Ketik ulang kata sandi',
+                  'Re-enter your password',
+                );
+              }
+              if (value != _newPasswordController.text) {
+                return AppStrings.t(
+                  'Kata sandi tidak sama',
+                  'Passwords do not match',
+                );
+              }
               return null;
             },
           ),
@@ -155,8 +239,9 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final p = AppTheme.of(context);
     return Dialog(
-      backgroundColor: Colors.white,
+      backgroundColor: p.card,
       insetPadding: const EdgeInsets.symmetric(horizontal: 24),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
       child: SingleChildScrollView(
@@ -171,27 +256,40 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
                 alignment: Alignment.centerLeft,
                 child: IconButton(
                   onPressed: _back,
-                  icon: const Icon(Icons.arrow_back, size: 20),
+                  icon: Icon(Icons.arrow_back, size: 20, color: p.ink),
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(),
                 ),
               ),
               const SizedBox(height: 12),
               Text(
-                'Lupa Password?',
-                style: AppTheme.serif(size: 26),
+                AppStrings.tr(context, 'Lupa Kata Sandi?', 'Forgot Password?'),
+                style: AppTheme.serif(size: 26, color: p.ink),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 24),
-              ..._buildStep(),
+              ..._buildStep(p),
               const SizedBox(height: 24),
               Center(
                 child: ElevatedButton(
                   style: ElevatedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 14),
+                    backgroundColor: p.surfaceStrong,
+                    foregroundColor: p.onPrimary,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 32,
+                      vertical: 14,
+                    ),
                   ),
                   onPressed: _next,
-                  child: Text(_step == 2 ? 'Ubah Password' : 'Send Code'),
+                  child: Text(
+                    _step == 2
+                        ? AppStrings.tr(
+                            context,
+                            'Ubah Kata Sandi',
+                            'Change Password',
+                          )
+                        : AppStrings.tr(context, 'Kirim Kode', 'Send Code'),
+                  ),
                 ),
               ),
             ],

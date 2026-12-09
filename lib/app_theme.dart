@@ -1,50 +1,102 @@
 import 'package:flutter/material.dart';
+import 'services/app_settings.dart';
+export 'services/app_settings.dart' show AppPalette, AppSettings, AppSettingsScope;
 
 class AppTheme {
-    static const Color muted = Color(0xFF6B6B68);
-    static const Color fieldColor = Color(0xFFF1F1EF);
-  // Gaya serif (Newsreader) untuk judul dan link "Masuk"
-      static TextStyle serif({double size = 32}) => TextStyle(
-          fontFamily: 'Newsreader',
-          fontSize: size,
-          fontWeight: FontWeight.w400,
-          color: Colors.black,
-        );
+  static AppPalette get palette => AppSettings.instance.palette;
+  static AppPalette of(BuildContext context) => AppSettings.of(context).palette;
+  static Color get muted => palette.muted;
+  static Color get fieldColor => palette.inset;
 
-  static ThemeData get light => ThemeData(
-        // Inter menjadi font dasar seluruh aplikasi
-        fontFamily: 'Inter',
-        scaffoldBackgroundColor: const Color(0xFFF9F9F7),
-        appBarTheme: const AppBarTheme(
-          backgroundColor: Colors.transparent,
-          elevation: 0,
-          scrolledUnderElevation: 0,
-          iconTheme: IconThemeData(color: Colors.black),
-        ),
-        inputDecorationTheme: InputDecorationTheme(
-          filled: true,
-          fillColor: const Color(0xFFF1F1EF),
-          contentPadding:
-              const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          hintStyle: const TextStyle(fontSize: 14, color: Color(0xFF8E8E8C)),
-          prefixIconColor: const Color(0xFF5F5F5C),
-          suffixIconColor: const Color(0xFF5F5F5C),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(8),
-            borderSide: BorderSide.none,
-          ),
-        ),
-        elevatedButtonTheme: ElevatedButtonThemeData(
-          style: ElevatedButton.styleFrom(
-            elevation: 0, // menghilangkan bayangan, sesuai Figma
-            textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
-            backgroundColor: Colors.black,
-            foregroundColor: Colors.white,
-            padding: const EdgeInsets.symmetric(vertical: 16),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(8),
-            ),
-          ),
-        ),
+  /// Gaya serif (Newsreader) untuk judul dan link bergaya editorial.
+  static TextStyle serif({double size = 32, Color? color}) => TextStyle(
+        fontFamily: 'Newsreader',
+        fontSize: size,
+        fontWeight: FontWeight.w400,
+        color: color ?? palette.ink,
       );
+
+  static ThemeData get light => themeData(AppPalette.paper);
+  static ThemeData get current => themeData(palette);
+
+  static ThemeData themeData(AppPalette p) {
+    final baseScheme = p.isDark
+        ? ColorScheme.dark(
+            primary: p.surfaceStrong,
+            onPrimary: p.onPrimary,
+            secondary: p.accent,
+            onSecondary: p.onPrimary,
+            surface: p.card,
+            onSurface: p.ink,
+            error: p.danger,
+          )
+        : ColorScheme.light(
+            primary: p.surfaceStrong,
+            onPrimary: p.onPrimary,
+            secondary: p.accent,
+            onSecondary: p.onPrimary,
+            surface: p.card,
+            onSurface: p.ink,
+            error: p.danger,
+          );
+
+    return ThemeData(
+      useMaterial3: true,
+      brightness: p.brightness,
+      fontFamily: 'Inter',
+      scaffoldBackgroundColor: p.bg,
+      cardColor: p.card,
+      dividerColor: p.divider,
+      colorScheme: baseScheme,
+      appBarTheme: AppBarTheme(
+        backgroundColor: p.bg,
+        foregroundColor: p.ink,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: p.card,
+        surfaceTintColor: Colors.transparent,
+      ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: p.card,
+        surfaceTintColor: Colors.transparent,
+      ),
+      snackBarTheme: SnackBarThemeData(
+        backgroundColor: p.isDark ? p.inset : p.ink,
+        contentTextStyle: TextStyle(color: p.isDark ? p.ink : p.onPrimary),
+      ),
+      textTheme: TextTheme(
+        bodyLarge: TextStyle(color: p.body),
+        bodyMedium: TextStyle(color: p.body),
+        bodySmall: TextStyle(color: p.muted),
+        titleLarge: TextStyle(color: p.ink),
+        titleMedium: TextStyle(color: p.ink),
+        titleSmall: TextStyle(color: p.ink),
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: p.surfaceStrong,
+          foregroundColor: p.onPrimary,
+          minimumSize: const Size(double.infinity, 52),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          elevation: 0,
+        ),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: p.inset,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide.none,
+        ),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 16,
+        ),
+      ),
+    );
+  }
 }

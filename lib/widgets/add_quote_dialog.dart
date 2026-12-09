@@ -1,5 +1,7 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import '../app_theme.dart';
+import '../l10n/app_strings.dart';
 
 /// Menampilkan popup dialog untuk menambah kutipan (quote) baru dengan desain konsisten TaleMark.
 Future<String?> showAddQuoteDialog(
@@ -7,11 +9,11 @@ Future<String?> showAddQuoteDialog(
   String? initialQuote,
 }) async {
   final quoteCtrl = TextEditingController(text: initialQuote ?? '');
-
-  const kInk = Color(0xFF111111);
-  const kMuted = Color(0xFF6B6B70);
-  const kChip = Color(0xFFF7F7F8);
-  const kBorder = Color(0xFFE5E5EA);
+  final p = AppTheme.of(context);
+  final kInk = p.ink;
+  final kMuted = p.muted;
+  final kChip = p.inset;
+  final kBorder = p.border;
 
   final result = await showDialog<String>(
     context: context,
@@ -19,7 +21,7 @@ Future<String?> showAddQuoteDialog(
     builder: (ctx) => BackdropFilter(
       filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
       child: Dialog(
-        backgroundColor: Colors.white,
+        backgroundColor: p.card,
         insetPadding: const EdgeInsets.symmetric(horizontal: 22, vertical: 24),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         child: SingleChildScrollView(
@@ -32,12 +34,12 @@ Future<String?> showAddQuoteDialog(
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Row(
+                  Row(
                     children: [
                       Icon(Icons.format_quote_rounded, size: 24, color: kInk),
-                      SizedBox(width: 8),
+                      const SizedBox(width: 8),
                       Text(
-                        'Tambah Kutipan',
+                        AppStrings.t('Tambah Kutipan', 'Add Quote'),
                         style: TextStyle(
                           fontFamily: 'Newsreader',
                           fontSize: 22,
@@ -49,10 +51,10 @@ Future<String?> showAddQuoteDialog(
                   ),
                   IconButton(
                     onPressed: () => Navigator.pop(ctx),
-                    icon: const Icon(Icons.close, size: 20, color: kMuted),
+                    icon: Icon(Icons.close, size: 20, color: kMuted),
                     padding: EdgeInsets.zero,
                     constraints: const BoxConstraints(),
-                    tooltip: 'Tutup',
+                    tooltip: AppStrings.t('Tutup', 'Close'),
                   ),
                 ],
               ),
@@ -65,28 +67,37 @@ Future<String?> showAddQuoteDialog(
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(color: kBorder),
                 ),
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
                 child: TextField(
                   controller: quoteCtrl,
                   autofocus: true,
                   minLines: 4,
                   maxLines: 7,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontFamily: 'Newsreader',
                     fontSize: 16,
                     fontStyle: FontStyle.italic,
                     height: 1.45,
                     color: kInk,
                   ),
-                  decoration: const InputDecoration(
-                    hintText: '“Tulis kutipan yang berkesan di sini…”',
+                  decoration: InputDecoration(
+                    hintText: AppStrings.t(
+                      '“Tulis kutipan yang berkesan di sini…”',
+                      '“Write a memorable quote here…”',
+                    ),
                     hintStyle: TextStyle(
                       fontFamily: 'Newsreader',
                       fontSize: 15,
                       fontStyle: FontStyle.italic,
-                      color: Color(0xFF8E8E93),
+                      color: kMuted,
                     ),
+                    filled: false,
                     border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
                     isDense: true,
                     contentPadding: EdgeInsets.zero,
                   ),
@@ -102,13 +113,13 @@ Future<String?> showAddQuoteDialog(
                       onPressed: () => Navigator.pop(ctx),
                       style: OutlinedButton.styleFrom(
                         padding: const EdgeInsets.symmetric(vertical: 13),
-                        side: const BorderSide(color: Color(0xFFD1D1D6)),
+                        side: BorderSide(color: kBorder),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
                         ),
                       ),
-                      child: const Text(
-                        'Batal',
+                      child: Text(
+                        AppStrings.t('Batal', 'Cancel'),
                         style: TextStyle(
                           color: kInk,
                           fontWeight: FontWeight.w600,
@@ -126,17 +137,17 @@ Future<String?> showAddQuoteDialog(
                         Navigator.pop(ctx, text);
                       },
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: kInk,
-                        foregroundColor: Colors.white,
+                        backgroundColor: p.surfaceStrong,
+                        foregroundColor: p.onPrimary,
                         padding: const EdgeInsets.symmetric(vertical: 13),
                         elevation: 0,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
                         ),
                       ),
-                      child: const Text(
-                        'Simpan',
-                        style: TextStyle(
+                      child: Text(
+                        AppStrings.t('Simpan', 'Save'),
+                        style: const TextStyle(
                           fontWeight: FontWeight.w600,
                           fontSize: 14,
                         ),
@@ -157,8 +168,13 @@ Future<String?> showAddQuoteDialog(
   if (result != null && result.isNotEmpty) {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Kutipan berhasil disimpan!'),
+        SnackBar(
+          content: Text(
+            AppStrings.t(
+              'Kutipan berhasil disimpan!',
+              'Quote saved successfully!',
+            ),
+          ),
           behavior: SnackBarBehavior.floating,
         ),
       );

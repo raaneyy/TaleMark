@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import '../app_theme.dart';
-import 'package:google_sign_in/google_sign_in.dart';
-
+import '../l10n/app_strings.dart';
 
 /// Label di atas field. small = true untuk gaya "EMAIL" (kapital kecil).
 class FieldLabel extends StatelessWidget {
@@ -11,19 +10,20 @@ class FieldLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = AppTheme.of(context);
     return Text(
       text,
       style: small
-          ? const TextStyle(
+          ? TextStyle(
               fontSize: 11,
               letterSpacing: 0.8,
               fontWeight: FontWeight.w500,
-              color: AppTheme.muted,
+              color: p.muted,
             )
-          : const TextStyle(
+          : TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w500,
-              color: Colors.black,
+              color: p.ink,
             ),
     );
   }
@@ -36,7 +36,8 @@ class OrDivider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const line = Expanded(child: Divider(color: Color(0xFFE2E2DF), thickness: 1));
+    final p = AppTheme.of(context);
+    final line = Expanded(child: Divider(color: p.divider, thickness: 1));
     return Row(
       children: [
         line,
@@ -44,10 +45,10 @@ class OrDivider extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 12),
           child: Text(
             text,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 11,
               letterSpacing: 0.8,
-              color: AppTheme.muted,
+              color: p.muted,
             ),
           ),
         ),
@@ -69,19 +70,20 @@ class GoogleButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = AppTheme.of(context);
     return ElevatedButton(
       style: ElevatedButton.styleFrom(
-        backgroundColor: AppTheme.fieldColor,
-        foregroundColor: Colors.black,
+        backgroundColor: p.inset,
+        foregroundColor: p.ink,
       ),
       onPressed: isLoading ? null : onPressed,
       child: isLoading
-          ? const SizedBox(
+          ? SizedBox(
               width: 18,
               height: 18,
               child: CircularProgressIndicator(
                 strokeWidth: 2,
-                color: Colors.black87,
+                color: p.ink,
               ),
             )
           : Row(
@@ -102,11 +104,10 @@ class PasswordRequirement extends StatelessWidget {
   const PasswordRequirement({super.key, required this.met});
   final bool met;
 
-  static const Color _green = Color(0xFF2E9E5B);
-
   @override
   Widget build(BuildContext context) {
-    final color = met ? _green : AppTheme.muted;
+    final p = AppTheme.of(context);
+    final color = met ? p.ok : p.muted;
     return Row(
       children: [
         Icon(
@@ -115,13 +116,16 @@ class PasswordRequirement extends StatelessWidget {
           color: color,
         ),
         const SizedBox(width: 4),
-        Text('Min. 8 karakter', style: TextStyle(fontSize: 11, color: color)),
+        Text(
+          AppStrings.tr(context, 'Min. 8 karakter', 'Min. 8 characters'),
+          style: TextStyle(fontSize: 11, color: color),
+        ),
         const SizedBox(width: 10),
-        const Icon(Icons.shield_outlined, size: 13, color: AppTheme.muted),
+        Icon(Icons.shield_outlined, size: 13, color: p.muted),
         const SizedBox(width: 4),
-        const Text(
-          'Aman & terenkripsi',
-          style: TextStyle(fontSize: 11, color: AppTheme.muted),
+        Text(
+          AppStrings.tr(context, 'Aman & terenkripsi', 'Secure & encrypted'),
+          style: TextStyle(fontSize: 11, color: p.muted),
         ),
       ],
     );

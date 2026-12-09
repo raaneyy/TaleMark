@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:tale_mark/home.dart';
+import 'l10n/app_strings.dart';
 import 'register_screen.dart';
 import 'app_theme.dart';
 import 'services/auth_services.dart';
@@ -45,12 +46,16 @@ class _LoginScreenState extends State<LoginScreen> {
 
       if (!mounted) return;
 
-      final userName = result['user']?['name'] ?? 'Pembaca';
+      final userName = result['user']?['name'] ?? AppStrings.t('Pembaca', 'Reader');
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Selamat datang kembali, $userName!'),
-          backgroundColor: Colors.black87,
+          content: Text(
+            AppStrings.t(
+              'Selamat datang kembali, $userName!',
+              'Welcome back, $userName!',
+            ),
+          ),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -64,9 +69,11 @@ class _LoginScreenState extends State<LoginScreen> {
 
       String message = e.toString().replaceFirst('Exception: ', '');
       if (message.contains('Api10') || message.contains('ApiException: 10')) {
-        message = 'Google Sign-In ditolak (Error 10). Tunggu 3–5 menit hingga Google Cloud tersinkron atau restart aplikasi/HP.';
+        message =
+            'Google Sign-In ditolak (Error 10). Tunggu 3 hingga 5 menit hingga Google Cloud tersinkron atau restart aplikasi/HP.';
       } else if (message.contains('12500')) {
-        message = 'Periksa OAuth Consent Screen atau tambahkan email Anda ke Test Users di Google Cloud Console.';
+        message =
+            'Periksa OAuth Consent Screen atau tambahkan email Anda ke Test Users di Google Cloud Console.';
       }
 
       ScaffoldMessenger.of(context).showSnackBar(
@@ -95,12 +102,13 @@ class _LoginScreenState extends State<LoginScreen> {
 
       if (!mounted) return;
 
-      final userName = result['user']?['name'] ?? 'Pembaca';
+      final userName = result['user']?['name'] ?? AppStrings.t('Pembaca', 'Reader');
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Selamat datang, $userName!'),
-          backgroundColor: Colors.black87,
+          content: Text(
+            AppStrings.t('Selamat datang, $userName!', 'Welcome, $userName!'),
+          ),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -114,9 +122,11 @@ class _LoginScreenState extends State<LoginScreen> {
 
       String message = e.toString().replaceFirst('Exception: ', '');
       if (message.contains('Api10') || message.contains('ApiException: 10')) {
-        message = 'Google Sign-In ditolak (Error 10). Tunggu 3–5 menit hingga Google Cloud tersinkron atau restart aplikasi/HP.';
+        message =
+            'Google Sign-In ditolak (Error 10). Tunggu 3 hingga 5 menit hingga Google Cloud tersinkron atau restart aplikasi/HP.';
       } else if (message.contains('12500')) {
-        message = 'Periksa OAuth Consent Screen atau tambahkan email Anda ke Test Users di Google Cloud Console.';
+        message =
+            'Periksa OAuth Consent Screen atau tambahkan email Anda ke Test Users di Google Cloud Console.';
       }
 
       ScaffoldMessenger.of(context).showSnackBar(
@@ -135,7 +145,9 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final p = AppTheme.of(context);
     return Scaffold(
+      backgroundColor: p.bg,
       appBar: AppBar(),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -147,27 +159,43 @@ class _LoginScreenState extends State<LoginScreen> {
               children: <Widget>[
                 const SizedBox(height: 40),
                 Text(
-                  'Masuk',
-                  style: AppTheme.serif(size: 34),
+                  AppStrings.tr(context, 'Masuk', 'Log In'),
+                  style: AppTheme.serif(size: 34, color: p.ink),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 8),
-                const Text(
-                  'Lanjutkan ritme membaca yang tenang.',
-                  style: TextStyle(fontSize: 14, color: AppTheme.muted),
+                Text(
+                  AppStrings.tr(
+                    context,
+                    'Lanjutkan ritme membaca yang tenang.',
+                    'Continue your calm reading rhythm.',
+                  ),
+                  style: TextStyle(fontSize: 14, color: p.muted),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 40),
 
-                const FieldLabel('EMAIL', small: true),
+                FieldLabel(AppStrings.tr(context, 'EMAIL', 'EMAIL'), small: true),
                 const SizedBox(height: 8),
                 TextFormField(
                   controller: _emailController,
                   keyboardType: TextInputType.emailAddress,
-                  decoration: const InputDecoration(hintText: 'nama@pustaka.com'),
+                  style: TextStyle(color: p.ink),
+                  decoration: InputDecoration(
+                    hintText: AppStrings.tr(
+                      context,
+                      'nama@pustaka.com',
+                      'name@library.com',
+                    ),
+                    hintStyle: TextStyle(color: p.muted),
+                    fillColor: p.inset,
+                  ),
                   validator: (String? value) {
                     if (value == null || value.isEmpty) {
-                      return 'Email tidak boleh kosong';
+                      return AppStrings.t(
+                        'Email tidak boleh kosong',
+                        'Email cannot be empty',
+                      );
                     }
                     return null;
                   },
@@ -177,12 +205,15 @@ class _LoginScreenState extends State<LoginScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const FieldLabel('KATA SANDI', small: true),
+                    FieldLabel(
+                      AppStrings.tr(context, 'KATA SANDI', 'PASSWORD'),
+                      small: true,
+                    ),
                     GestureDetector(
                       onTap: () => showForgotPasswordDialog(context),
-                      child: const Text(
-                        'Lupa?',
-                        style: TextStyle(fontSize: 12, color: AppTheme.muted),
+                      child: Text(
+                        AppStrings.tr(context, 'Lupa?', 'Forgot?'),
+                        style: TextStyle(fontSize: 12, color: p.muted),
                       ),
                     ),
                   ],
@@ -191,18 +222,27 @@ class _LoginScreenState extends State<LoginScreen> {
                 TextFormField(
                   controller: _passwordController,
                   obscureText: _obscure,
+                  style: TextStyle(color: p.ink),
                   decoration: InputDecoration(
                     hintText: '••••••••',
+                    hintStyle: TextStyle(color: p.muted),
+                    fillColor: p.inset,
                     suffixIcon: IconButton(
-                      icon: Icon(_obscure
-                          ? Icons.visibility_off_outlined
-                          : Icons.visibility_outlined),
+                      icon: Icon(
+                        _obscure
+                            ? Icons.visibility_off_outlined
+                            : Icons.visibility_outlined,
+                        color: p.muted,
+                      ),
                       onPressed: () => setState(() => _obscure = !_obscure),
                     ),
                   ),
                   validator: (String? value) {
                     if (value == null || value.isEmpty) {
-                      return 'Kata sandi tidak boleh kosong';
+                      return AppStrings.t(
+                        'Kata sandi tidak boleh kosong',
+                        'Password cannot be empty',
+                      );
                     }
                     return null;
                   },
@@ -210,21 +250,25 @@ class _LoginScreenState extends State<LoginScreen> {
                 const SizedBox(height: 24),
 
                 ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: p.surfaceStrong,
+                    foregroundColor: p.onPrimary,
+                  ),
                   onPressed: _isLoading ? null : _handleLogin,
                   child: _isLoading
-                      ? const SizedBox(
+                      ? SizedBox(
                           width: 20,
                           height: 20,
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
-                            color: Colors.white,
+                            color: p.onPrimary,
                           ),
                         )
-                      : const Text('Masuk'),
+                      : Text(AppStrings.tr(context, 'Masuk', 'Log In')),
                 ),
                 const SizedBox(height: 24),
 
-                const OrDivider('ATAU'),
+                OrDivider(AppStrings.tr(context, 'ATAU', 'OR')),
                 const SizedBox(height: 24),
 
                 // Tombol Google sudah dihubungkan ke _handleGoogleLogin
@@ -237,23 +281,29 @@ class _LoginScreenState extends State<LoginScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const Text(
-                      'Belum punya akun?',
-                      style: TextStyle(fontSize: 13, color: AppTheme.muted),
+                    Text(
+                      AppStrings.tr(
+                        context,
+                        'Belum punya akun?',
+                        'Don\'t have an account?',
+                      ),
+                      style: TextStyle(fontSize: 13, color: p.muted),
                     ),
                     TextButton(
                       onPressed: () {
                         Navigator.push(
                           context,
-                          MaterialPageRoute(builder: (context) => const RegisterScreen()),
+                          MaterialPageRoute(
+                            builder: (context) => const RegisterScreen(),
+                          ),
                         );
                       },
-                      child: const Text(
-                        'Buat akun',
+                      child: Text(
+                        AppStrings.tr(context, 'Buat akun', 'Create account'),
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w500,
-                          color: Colors.black,
+                          color: p.ink,
                         ),
                       ),
                     ),

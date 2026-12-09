@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'app_theme.dart';
 import 'home.dart';
 import 'login_screen.dart';
 import 'services/auth_services.dart';
@@ -66,8 +67,9 @@ class _SplashScreenState extends State<SplashScreen>
 
   @override
   Widget build(BuildContext context) {
+    final p = AppTheme.of(context);
     return Scaffold(
-      backgroundColor: const Color(0xFFF9F9F7),
+      backgroundColor: p.bg,
       body: Center(
         child: AnimatedBuilder(
           animation: _controller,
@@ -79,6 +81,7 @@ class _SplashScreenState extends State<SplashScreen>
                 child: Image.asset(
                   'assets/images/logo_talemark.png',
                   width: 240,
+                  color: p.isDark ? p.ink : null,
                 ),
               ),
             );

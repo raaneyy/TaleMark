@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../l10n/app_strings.dart';
+import '../services/app_settings.dart';
 
 /// Header brand TaleMark yang konsisten untuk digunakan di berbagai halaman (Home, Statistik, dsb).
 /// Menampilkan logo TaleMark, teks nama aplikasi, dan tombol notifikasi dengan unread badge.
@@ -16,8 +18,9 @@ class TaleMarkHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const kInk = Color(0xFF111111);
-    const kMuted = Color(0xFF6B6B70);
+    final p = AppSettings.of(context).palette;
+    final kInk = p.ink;
+    final kMuted = p.muted;
 
     return Padding(
       padding: padding,
@@ -28,14 +31,15 @@ class TaleMarkHeader extends StatelessWidget {
             height: 36,
             width: 36,
             fit: BoxFit.contain,
-            errorBuilder: (ctx, err, stack) => const Icon(
+            color: p.isDark ? kInk : null,
+            errorBuilder: (ctx, err, stack) => Icon(
               Icons.auto_stories_outlined,
               size: 26,
               color: kInk,
             ),
           ),
           const SizedBox(width: 8),
-          const Text(
+          Text(
             'TaleMark',
             style: TextStyle(
               fontFamily: 'Newsreader',
@@ -56,7 +60,7 @@ class TaleMarkHeader extends StatelessWidget {
                         showTaleMarkNotifications(context);
                       }
                     },
-                    icon: const Icon(
+                    icon: Icon(
                       Icons.notifications_none,
                       size: 24,
                       color: kMuted,
@@ -68,7 +72,7 @@ class TaleMarkHeader extends StatelessWidget {
                     child: Container(
                       width: 7,
                       height: 7,
-                      decoration: const BoxDecoration(
+                      decoration: BoxDecoration(
                         color: kInk,
                         shape: BoxShape.circle,
                       ),
@@ -84,13 +88,14 @@ class TaleMarkHeader extends StatelessWidget {
 
 /// Menampilkan bottom sheet notifikasi TaleMark
 void showTaleMarkNotifications(BuildContext context) {
-  const kInk = Color(0xFF111111);
-  const kMuted = Color(0xFF6B6B70);
-  const kChip = Color(0xFFEDEDF0);
+  final p = AppSettings.instance.palette;
+  final kInk = p.ink;
+  final kMuted = p.muted;
+  final kChip = p.chip;
 
   showModalBottomSheet(
     context: context,
-    backgroundColor: Colors.white,
+    backgroundColor: p.card,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
     ),
@@ -101,8 +106,8 @@ void showTaleMarkNotifications(BuildContext context) {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Notifikasi',
+            Text(
+              AppStrings.t('Notifikasi', 'Notifications'),
               style: TextStyle(
                 fontFamily: 'Newsreader',
                 fontSize: 22,
@@ -113,24 +118,33 @@ void showTaleMarkNotifications(BuildContext context) {
             const SizedBox(height: 16),
             _notifItem(
               Icons.auto_stories,
-              'Buku baru ditambahkan ke library',
-              '5 menit lalu',
+              AppStrings.t(
+                'Buku baru ditambahkan ke pustaka',
+                'New book added to library',
+              ),
+              AppStrings.t('5 menit lalu', '5 minutes ago'),
               kChip,
               kInk,
               kMuted,
             ),
             _notifItem(
               Icons.timer,
-              'Sesi membaca selesai: 45 menit',
-              '1 jam lalu',
+              AppStrings.t(
+                'Sesi membaca selesai: 45 menit',
+                'Reading session completed: 45 minutes',
+              ),
+              AppStrings.t('1 jam lalu', '1 hour ago'),
               kChip,
               kInk,
               kMuted,
             ),
             _notifItem(
               Icons.star_border,
-              'Rekomendasi baru berdasarkan bacaanmu',
-              '3 jam lalu',
+              AppStrings.t(
+                'Rekomendasi baru berdasarkan bacaanmu',
+                'New recommendations based on your reading',
+              ),
+              AppStrings.t('3 jam lalu', '3 hours ago'),
               kChip,
               kInk,
               kMuted,
@@ -139,8 +153,8 @@ void showTaleMarkNotifications(BuildContext context) {
             Center(
               child: TextButton(
                 onPressed: () => Navigator.pop(ctx),
-                child: const Text(
-                  'Tutup',
+                child: Text(
+                  AppStrings.t('Tutup', 'Close'),
                   style: TextStyle(
                     color: kMuted,
                     fontWeight: FontWeight.w600,
@@ -183,9 +197,10 @@ Widget _notifItem(
             children: [
               Text(
                 text,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w500,
+                  color: inkColor,
                 ),
               ),
               Text(
@@ -199,4 +214,3 @@ Widget _notifItem(
     ),
   );
 }
-

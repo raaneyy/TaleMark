@@ -1,49 +1,67 @@
 import 'package:flutter/material.dart';
+import '../app_theme.dart';
+import '../l10n/app_strings.dart';
 import 'talemark_header.dart';
 
 // ─────────────────────── Konstanta desain ───────────────────────
-const _kBg = Color(0xFFFAFAF8);
-const _kCard = Colors.white;
-const _kInk = Color(0xFF111111);
-const _kMuted = Color(0xFF8A8A86);
-const _kBody = Color(0xFF4A4A48);
-const _kTrack = Color(0xFFE9E9E6);
-const _kInset = Color(0xFFF4F4F2);
-const _kChip = Color(0xFFEFEFED);
+AppPalette get _p => AppSettings.instance.palette;
+Color get _kBg => _p.bg;
+Color get _kCard => _p.card;
+Color get _kInk => _p.ink;
+Color get _kMuted => _p.muted;
+Color get _kBody => _p.body;
+Color get _kTrack => _p.track;
+Color get _kInset => _p.inset;
+Color get _kChip => _p.chip;
 const _kSerif = 'Newsreader';
 const _kSans = 'Inter';
 
 /// Hanya untuk preview layar ini secara terpisah.
 void main() {
   runApp(
-    const MaterialApp(debugShowCheckedModeBanner: false, home: StatsScreen()),
+    AnimatedBuilder(
+      animation: AppSettings.instance,
+      builder: (_, _) => MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.current,
+        home: const StatsScreen(),
+      ),
+    ),
   );
 }
 
 BoxDecoration _cardDecoration() => BoxDecoration(
-  color: _kCard,
-  borderRadius: BorderRadius.circular(16),
-  boxShadow: [
-    BoxShadow(
-      color: Colors.black.withAlpha(10),
-      blurRadius: 12,
-      offset: const Offset(0, 2),
-    ),
-  ],
-);
+      color: _kCard,
+      borderRadius: BorderRadius.circular(16),
+      border: _p.isDark ? Border.all(color: _p.border, width: 0.8) : null,
+      boxShadow: _p.isDark
+          ? null
+          : [
+              BoxShadow(
+                color: Colors.black.withAlpha(10),
+                blurRadius: 12,
+                offset: const Offset(0, 2),
+              ),
+            ],
+    );
 
 // ─────────────────────── Data (dummy) ───────────────────────
-const _filters = ['Minggu Ini', 'Bulan Ini', 'Tahun 2024', 'Semua'];
+List<String> get _filters => [
+      AppStrings.t('Minggu Ini', 'This Week'),
+      AppStrings.t('Bulan Ini', 'This Month'),
+      AppStrings.t('Tahun 2024', 'Year 2024'),
+      AppStrings.t('Semua', 'All Time'),
+    ];
 
-const _streakDays = [
-  ('S', '5'),
-  ('S', '6'),
-  ('R', '7'),
-  ('K', '8'),
-  ('J', '9'),
-  ('S', '10'),
-  ('M', '11'),
-];
+List<(String, String)> get _streakDays => [
+      (AppStrings.t('S', 'M'), '5'),
+      (AppStrings.t('S', 'T'), '6'),
+      (AppStrings.t('R', 'W'), '7'),
+      (AppStrings.t('K', 'T'), '8'),
+      (AppStrings.t('J', 'F'), '9'),
+      (AppStrings.t('S', 'S'), '10'),
+      (AppStrings.t('M', 'S'), '11'),
+    ];
 
 class _FavBook {
   final String title;
@@ -70,20 +88,47 @@ const _favBooks = [
 ];
 
 class _Genre {
-  final String name;
+  final String nameId;
+  final String nameEn;
   final int percent;
   final int books;
   final Color color;
 
-  const _Genre(this.name, this.percent, this.books, this.color);
+  const _Genre(this.nameId, this.nameEn, this.percent, this.books, this.color);
+
+  String get name => AppStrings.t(nameId, nameEn);
 }
 
-const _genres = [
-  _Genre('Sastra Klasik', 45, 15, Color(0xFF111111)),
-  _Genre('Filsafat & Eksistensialisme', 30, 10, Color(0xFF5E5A52)),
-  _Genre('Realisme Magis', 15, 5, Color(0xFF6E6E6B)),
-  _Genre('Lainnya / Esai Kritik', 10, 4, Color(0xFFC4C6C4)),
-];
+List<_Genre> get _genres => [
+      _Genre(
+        'Sastra Klasik',
+        'Classic Literature',
+        45,
+        15,
+        _p.isDark ? const Color(0xFFF5F5F5) : const Color(0xFF111111),
+      ),
+      _Genre(
+        'Filsafat & Eksistensialisme',
+        'Philosophy & Existentialism',
+        30,
+        10,
+        _p.isDark ? const Color(0xFF9C988F) : const Color(0xFF5E5A52),
+      ),
+      _Genre(
+        'Realisme Magis',
+        'Magical Realism',
+        15,
+        5,
+        _p.isDark ? const Color(0xFF70706C) : const Color(0xFF6E6E6B),
+      ),
+      _Genre(
+        'Lainnya / Esai Kritik',
+        'Others / Critical Essays',
+        10,
+        4,
+        _p.isDark ? const Color(0xFF424442) : const Color(0xFFC4C6C4),
+      ),
+    ];
 
 // ─────────────────────── Stats Screen ───────────────────────
 class StatsScreen extends StatefulWidget {
@@ -105,6 +150,7 @@ class _StatsScreenState extends State<StatsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    AppSettings.of(context);
     return Scaffold(
       backgroundColor: _kBg,
       bottomNavigationBar: widget.showBottomNav
@@ -117,10 +163,10 @@ class _StatsScreenState extends State<StatsScreen> {
           children: [
             const TaleMarkHeader(),
             const SizedBox(height: 10),
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Text(
-                'Statistik Baca',
+                AppStrings.t('Statistik Baca', 'Reading Stats'),
                 style: TextStyle(
                   fontFamily: _kSerif,
                   fontSize: 26,
@@ -174,6 +220,7 @@ class _FilterChips extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppSettings.of(context);
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -189,7 +236,7 @@ class _FilterChips extends StatelessWidget {
                   vertical: 10,
                 ),
                 decoration: BoxDecoration(
-                  color: i == selected ? _kInk : _kChip,
+                  color: i == selected ? _p.surfaceStrong : _kChip,
                   borderRadius: BorderRadius.circular(100),
                 ),
                 child: Text(
@@ -198,7 +245,7 @@ class _FilterChips extends StatelessWidget {
                     fontFamily: _kSans,
                     fontSize: 14,
                     fontWeight: FontWeight.w500,
-                    color: i == selected ? Colors.white : _kBody,
+                    color: i == selected ? _p.onPrimary : _kBody,
                   ),
                 ),
               ),
@@ -217,6 +264,7 @@ class _StreakCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppSettings.of(context);
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
@@ -224,12 +272,15 @@ class _StreakCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             children: [
               Icon(Icons.local_fire_department_rounded, size: 18, color: _kInk),
-              SizedBox(width: 2),
+              const SizedBox(width: 2),
               Text(
-                '7 DAYS STREAK IN THIS WEEK',
+                AppStrings.t(
+                  '7 HARI BERUNTUN MINGGU INI',
+                  '7 DAYS STREAK IN THIS WEEK',
+                ),
                 style: TextStyle(
                   fontFamily: _kSans,
                   fontSize: 13,
@@ -249,7 +300,7 @@ class _StreakCard extends StatelessWidget {
                     children: [
                       Text(
                         d.$1,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontFamily: _kSans,
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
@@ -262,16 +313,16 @@ class _StreakCard extends StatelessWidget {
                         margin: const EdgeInsets.symmetric(horizontal: 4),
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
-                          color: _kInk,
+                          color: _p.surfaceStrong,
                           borderRadius: BorderRadius.circular(5),
                         ),
                         child: Text(
                           d.$2,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontFamily: _kSans,
                             fontSize: 12,
                             fontWeight: FontWeight.w500,
-                            color: Colors.white,
+                            color: _p.onPrimary,
                           ),
                         ),
                       ),
@@ -292,18 +343,19 @@ class _SummaryGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Row(
+    AppSettings.of(context);
+    return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(
           child: Column(
             children: [
               _MetricCard(
-                label: 'BOOK REVIEW',
+                label: AppStrings.t('ULASAN BUKU', 'BOOK REVIEW'),
                 icon: Icons.menu_book_outlined,
                 minHeight: 112,
                 child: Text(
-                  '10 Books',
+                  AppStrings.t('10 Buku', '10 Books'),
                   style: TextStyle(
                     fontFamily: _kSerif,
                     fontSize: 22,
@@ -312,9 +364,9 @@ class _SummaryGrid extends StatelessWidget {
                   ),
                 ),
               ),
-              SizedBox(height: 12),
+              const SizedBox(height: 12),
               _MetricCard(
-                label: 'HALAMAN',
+                label: AppStrings.t('HALAMAN', 'PAGES'),
                 icon: Icons.menu_book_outlined,
                 minHeight: 112,
                 child: Row(
@@ -330,10 +382,10 @@ class _SummaryGrid extends StatelessWidget {
                         color: _kInk,
                       ),
                     ),
-                    SizedBox(width: 6),
+                    const SizedBox(width: 6),
                     Flexible(
                       child: Text(
-                        '~317 hal/buku',
+                        AppStrings.t('~317 hal/buku', '~317 p/book'),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
@@ -349,16 +401,16 @@ class _SummaryGrid extends StatelessWidget {
             ],
           ),
         ),
-        SizedBox(width: 12),
+        const SizedBox(width: 12),
         Expanded(
           child: _MetricCard(
-            label: 'BUKU TUNTAS',
+            label: AppStrings.t('BUKU TUNTAS', 'BOOKS FINISHED'),
             icon: Icons.auto_stories_outlined,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '20 Buku',
+                  AppStrings.t('20 Buku', '20 Books'),
                   style: TextStyle(
                     fontFamily: _kSerif,
                     fontSize: 22,
@@ -366,8 +418,8 @@ class _SummaryGrid extends StatelessWidget {
                     color: _kInk,
                   ),
                 ),
-                SizedBox(height: 14),
-                _ProgressBar(value: 0.83),
+                const SizedBox(height: 14),
+                const _ProgressBar(value: 0.83),
               ],
             ),
           ),
@@ -392,6 +444,7 @@ class _MetricCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppSettings.of(context);
     return Container(
       width: double.infinity,
       constraints: BoxConstraints(minHeight: minHeight),
@@ -407,7 +460,7 @@ class _MetricCard extends StatelessWidget {
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontFamily: _kSans,
                     fontSize: 10.5,
                     fontWeight: FontWeight.w600,
@@ -434,6 +487,7 @@ class _ProgressBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppSettings.of(context);
     return ClipRRect(
       borderRadius: BorderRadius.circular(100),
       child: SizedBox(
@@ -443,7 +497,7 @@ class _ProgressBar extends StatelessWidget {
             Positioned.fill(child: Container(color: _kTrack)),
             FractionallySizedBox(
               widthFactor: value.clamp(0.0, 1.0),
-              child: Container(color: _kInk),
+              child: Container(color: _p.surfaceStrong),
             ),
           ],
         ),
@@ -458,6 +512,7 @@ class _FavoriteBooksCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppSettings.of(context);
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
@@ -465,10 +520,10 @@ class _FavoriteBooksCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 4),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
             child: Text(
-              'Favorite Books',
+              AppStrings.t('Buku Favorit', 'Favorite Books'),
               style: TextStyle(
                 fontFamily: _kSerif,
                 fontSize: 19,
@@ -495,6 +550,7 @@ class _FavBookTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppSettings.of(context);
     final placeholder = Container(color: const Color(0xFF4DB6C8));
 
     return Container(
@@ -528,7 +584,7 @@ class _FavBookTile extends StatelessWidget {
                   book.title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontFamily: _kSerif,
                     fontSize: 18,
                     fontWeight: FontWeight.w500,
@@ -541,7 +597,7 @@ class _FavBookTile extends StatelessWidget {
                   book.author,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontFamily: _kSans,
                     fontSize: 12.5,
                     color: _kMuted,
@@ -549,7 +605,7 @@ class _FavBookTile extends StatelessWidget {
                 ),
               ],
             ),
-            ),
+          ),
           const SizedBox(width: 4),
         ],
       ),
@@ -563,6 +619,8 @@ class _GenreCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppSettings.of(context);
+    final genres = _genres;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(16, 18, 16, 20),
@@ -570,9 +628,9 @@ class _GenreCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-        // ── Judul kartu (dipindah ke atas) ──
-          const Text(
-            'Preferensi Bacaan',
+          // ── Judul kartu (dipindah ke atas) ──
+          Text(
+            AppStrings.t('Preferensi Bacaan', 'Reading Preferences'),
             style: TextStyle(
               fontFamily: _kSerif,
               fontSize: 19,
@@ -581,8 +639,8 @@ class _GenreCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 4),
-          const Text(
-            'GENRE & TEMATIK',
+          Text(
+            AppStrings.t('GENRE & TEMATIK', 'GENRES & THEMES'),
             style: TextStyle(
               fontFamily: _kSans,
               fontSize: 10.5,
@@ -600,7 +658,7 @@ class _GenreCard extends StatelessWidget {
               height: 8,
               child: Row(
                 children: [
-                  for (final g in _genres)
+                  for (final g in genres)
                     Expanded(
                       flex: g.percent,
                       child: Container(color: g.color),
@@ -612,7 +670,7 @@ class _GenreCard extends StatelessWidget {
           const SizedBox(height: 14),
 
           // ── Daftar genre (sekarang di bawah judul) ──
-          for (final g in _genres)
+          for (final g in genres)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 6),
               child: Row(
@@ -631,7 +689,7 @@ class _GenreCard extends StatelessWidget {
                       g.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontFamily: _kSans,
                         fontSize: 14,
                         color: _kInk,
@@ -640,7 +698,7 @@ class _GenreCard extends StatelessWidget {
                   ),
                   Text.rich(
                     TextSpan(
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontFamily: _kSans,
                         fontSize: 13.5,
                         color: _kBody,
@@ -648,12 +706,17 @@ class _GenreCard extends StatelessWidget {
                       children: [
                         TextSpan(
                           text: '${g.percent}%',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontWeight: FontWeight.w700,
                             color: _kInk,
                           ),
                         ),
-                        TextSpan(text: ' (${g.books} buku)'),
+                        TextSpan(
+                          text: AppStrings.t(
+                            ' (${g.books} buku)',
+                            ' (${g.books} books)',
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -673,21 +736,22 @@ class _BottomNav extends StatelessWidget {
 
   const _BottomNav({required this.currentIndex, this.onTap});
 
-  static const _items = [
-    (Icons.home_outlined, Icons.home_rounded, 'Home'),
-    (Icons.local_library_outlined, Icons.local_library_rounded, 'Library'),
-    (Icons.explore_outlined, Icons.explore_rounded, 'Feed'),
-    (Icons.bar_chart_rounded, Icons.bar_chart_rounded, 'Stats'),
-    (Icons.account_circle_outlined, Icons.account_circle_rounded, 'Account'),
-  ];
-
   @override
   Widget build(BuildContext context) {
+    AppSettings.of(context);
+    final items = [
+      (Icons.home_outlined, Icons.home_rounded, AppStrings.navHome),
+      (Icons.local_library_outlined, Icons.local_library_rounded, AppStrings.navLibrary),
+      (Icons.explore_outlined, Icons.explore_rounded, AppStrings.navFeed),
+      (Icons.bar_chart_rounded, Icons.bar_chart_rounded, AppStrings.navStats),
+      (Icons.account_circle_outlined, Icons.account_circle_rounded, AppStrings.navAccount),
+    ];
+
     return Container(
       decoration: BoxDecoration(
         color: _kBg,
         border: Border(
-          top: BorderSide(color: Colors.black.withAlpha(10), width: 1),
+          top: BorderSide(color: _p.divider, width: 1),
         ),
       ),
       child: SafeArea(
@@ -696,7 +760,7 @@ class _BottomNav extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
           child: Row(
             children: [
-              for (int i = 0; i < _items.length; i++)
+              for (int i = 0; i < items.length; i++)
                 Expanded(
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
@@ -705,13 +769,13 @@ class _BottomNav extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(
-                          i == currentIndex ? _items[i].$2 : _items[i].$1,
+                          i == currentIndex ? items[i].$2 : items[i].$1,
                           size: 22,
                           color: i == currentIndex ? _kInk : _kMuted,
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          _items[i].$3,
+                          items[i].$3,
                           style: TextStyle(
                             fontFamily: _kSans,
                             fontSize: 10,

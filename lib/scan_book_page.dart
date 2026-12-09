@@ -5,10 +5,15 @@ import 'package:flutter/services.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:image_picker/image_picker.dart';
 
-const _bg = Color(0xFFF9F8F5);
-const _ink = Color(0xFF111111);
-const _muted = Color(0xFF6B6B70);
-const _cardBg = Color(0xFFF1F0EE);
+import 'app_theme.dart';
+import 'l10n/app_strings.dart';
+import 'services/app_settings.dart';
+
+AppPalette get _p => AppSettings.instance.palette;
+Color get _bg => _p.bg;
+Color get _ink => _p.ink;
+Color get _muted => _p.muted;
+Color get _cardBg => _p.card;
 const _cameraBg = Color(0xFF1C1C1C);
 const _serif = 'Georgia';
 
@@ -352,6 +357,7 @@ class _ScanBookPageState extends State<ScanBookPage> with SingleTickerProviderSt
 
   @override
   Widget build(BuildContext context) {
+    AppSettings.of(context);
     return Scaffold(
       backgroundColor: _bg,
       body: SafeArea(
@@ -385,15 +391,20 @@ class _ScanBookPageState extends State<ScanBookPage> with SingleTickerProviderSt
       child: Row(
         children: [
           IconButton(
-            tooltip: 'Tutup',
+            tooltip: AppStrings.t('Tutup', 'Close'),
             onPressed: () => Navigator.maybePop(context),
-            icon: const Icon(Icons.close, size: 26),
+            icon: Icon(Icons.close, size: 26, color: _ink),
           ),
           const SizedBox(width: 4),
-          const Expanded(
+          Expanded(
             child: Text(
-              'Pindai Barcode Buku',
-              style: TextStyle(fontFamily: _serif, fontSize: 20, fontWeight: FontWeight.w600),
+              AppStrings.t('Pindai Barcode Buku', 'Scan Book Barcode'),
+              style: TextStyle(
+                fontFamily: _serif,
+                fontSize: 20,
+                fontWeight: FontWeight.w600,
+                color: _ink,
+              ),
             ),
           ),
           ValueListenableBuilder<MobileScannerState>(
@@ -401,7 +412,9 @@ class _ScanBookPageState extends State<ScanBookPage> with SingleTickerProviderSt
             builder: (context, state, child) {
               final isOn = state.torchState == TorchState.on;
               return IconButton(
-                tooltip: isOn ? 'Matikan Lampu' : 'Nyalakan Lampu',
+                tooltip: isOn
+                    ? AppStrings.t('Matikan Lampu', 'Turn Off Flash')
+                    : AppStrings.t('Nyalakan Lampu', 'Turn On Flash'),
                 onPressed: () => _controller.toggleTorch(),
                 icon: Icon(
                   isOn ? Icons.flash_on : Icons.flash_off,
@@ -692,8 +705,14 @@ class _ScanBookPageState extends State<ScanBookPage> with SingleTickerProviderSt
                 ),
                 const SizedBox(width: 8),
                 Text(
-                  _currentBarcode != null ? 'Barcode Terdeteksi' : 'Membaca Barcode…',
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+                  _currentBarcode != null
+                      ? AppStrings.t('Barcode Terdeteksi', 'Barcode Detected')
+                      : AppStrings.t('Membaca Barcode…', 'Scanning Barcode…'),
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                    color: Color(0xFF111111),
+                  ),
                 ),
               ],
             ),
@@ -709,9 +728,9 @@ class _ScanBookPageState extends State<ScanBookPage> with SingleTickerProviderSt
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: _bg,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -720,7 +739,7 @@ class _ScanBookPageState extends State<ScanBookPage> with SingleTickerProviderSt
             width: 44,
             height: 4,
             decoration: BoxDecoration(
-              color: const Color(0xFFD9D8D4),
+              color: _p.switchOff,
               borderRadius: BorderRadius.circular(2),
             ),
           ),
@@ -728,7 +747,11 @@ class _ScanBookPageState extends State<ScanBookPage> with SingleTickerProviderSt
           // kartu buku
           Container(
             padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(color: _cardBg, borderRadius: BorderRadius.circular(18)),
+            decoration: BoxDecoration(
+              color: _cardBg,
+              borderRadius: BorderRadius.circular(18),
+              border: _p.isDark ? Border.all(color: _p.border, width: 0.8) : null,
+            ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -759,7 +782,7 @@ class _ScanBookPageState extends State<ScanBookPage> with SingleTickerProviderSt
                     children: [
                       Text(
                         b.publisher,
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: _muted,
                           fontSize: 11,
                           letterSpacing: 1.4,
@@ -771,10 +794,11 @@ class _ScanBookPageState extends State<ScanBookPage> with SingleTickerProviderSt
                         b.title,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontFamily: _serif,
                           fontSize: 20,
                           fontWeight: FontWeight.w600,
+                          color: _ink,
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -782,21 +806,23 @@ class _ScanBookPageState extends State<ScanBookPage> with SingleTickerProviderSt
                         b.author,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: _muted, fontSize: 15),
+                        style: TextStyle(color: _muted, fontSize: 15),
                       ),
                       const SizedBox(height: 8),
                       Wrap(
                         crossAxisAlignment: WrapCrossAlignment.center,
                         spacing: 8,
                         children: [
-                          Text('${b.year}', style: const TextStyle(color: _muted, fontSize: 13)),
-                          const Text('•', style: TextStyle(color: _muted, fontSize: 10)),
-                          Text('${b.pages} Halaman',
-                              style: const TextStyle(color: _muted, fontSize: 13)),
-                          const Text('•', style: TextStyle(color: _muted, fontSize: 10)),
+                          Text('${b.year}', style: TextStyle(color: _muted, fontSize: 13)),
+                          Text('•', style: TextStyle(color: _muted, fontSize: 10)),
+                          Text(
+                            AppStrings.t('${b.pages} Halaman', '${b.pages} Pages'),
+                            style: TextStyle(color: _muted, fontSize: 13),
+                          ),
+                          Text('•', style: TextStyle(color: _muted, fontSize: 10)),
                           Text(
                             b.isbn,
-                            style: const TextStyle(
+                            style: TextStyle(
                               color: _ink,
                               fontSize: 12,
                               fontFamily: 'monospace',
@@ -812,11 +838,17 @@ class _ScanBookPageState extends State<ScanBookPage> with SingleTickerProviderSt
                           const SizedBox(width: 4),
                           Text(
                             '${b.rating}',
-                            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                              color: _ink,
+                            ),
                           ),
                           const SizedBox(width: 6),
-                          Text('(${b.reviews})',
-                              style: const TextStyle(color: _muted, fontSize: 13)),
+                          Text(
+                            '(${b.reviews})',
+                            style: TextStyle(color: _muted, fontSize: 13),
+                          ),
                         ],
                       ),
                     ],
@@ -835,10 +867,13 @@ class _ScanBookPageState extends State<ScanBookPage> with SingleTickerProviderSt
                 Navigator.maybePop(context, b);
               },
               icon: const Icon(Icons.bookmark_add_outlined),
-              label: const Text('Simpan ke Rak Bacaan',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
+              label: Text(
+                AppStrings.t('Simpan ke Rak Bacaan', 'Save to Reading Shelf'),
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
+              ),
               style: FilledButton.styleFrom(
-                backgroundColor: _ink,
+                backgroundColor: _p.surfaceStrong,
+                foregroundColor: _p.onPrimary,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
               ),
             ),
@@ -846,9 +881,14 @@ class _ScanBookPageState extends State<ScanBookPage> with SingleTickerProviderSt
           const SizedBox(height: 6),
           TextButton.icon(
             onPressed: _rescan,
-            icon: const Icon(Icons.refresh, size: 18, color: _muted),
-            label: const Text('Bukan buku ini? Pindai ulang barcode',
-                style: TextStyle(color: _muted, fontSize: 14)),
+            icon: Icon(Icons.refresh, size: 18, color: _muted),
+            label: Text(
+              AppStrings.t(
+                'Bukan buku ini? Pindai ulang barcode',
+                'Not this book? Scan barcode again',
+              ),
+              style: TextStyle(color: _muted, fontSize: 14),
+            ),
           ),
         ],
       ),
