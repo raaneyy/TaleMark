@@ -9,6 +9,7 @@ import 'widgets/statistik.dart';
 import 'widgets/talemark_header.dart';
 import 'widgets/add_quote_dialog.dart';
 import 'account_screen.dart';
+import 'widgets/recommendation_section.dart';
 
 void main() => runApp(const TaleMarkApp());
 
@@ -273,10 +274,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       title: 'Recommendation',
                     ),
                     const SizedBox(height: 10),
-                    const _FeaturedCard(),
-                    const SizedBox(height: 22),
-                    const SizedBox(height: 10),
-                    _buildAffinityList(),
+                    const RecommendationSection(),     
                     const SizedBox(height: 22),
                     const Padding(
                       padding: EdgeInsets.symmetric(horizontal: 16),
