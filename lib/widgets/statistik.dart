@@ -44,26 +44,23 @@ List<String> get _filters => [
 class _FavBook {
   final String title;
   final String author;
-  final String days;
-  final String? coverAsset;
+  final String? coverUrl;
 
-  const _FavBook(this.title, this.author, this.days, {this.coverAsset});
+  const _FavBook({
+    required this.title,
+    required this.author,
+    this.coverUrl,
+  });
+
+  factory _FavBook.fromJson(Map<String, dynamic> json) {
+    final rawCover = json['cover_url']?.toString().trim();
+    return _FavBook(
+      title: (json['title'] ?? '').toString(),
+      author: (json['author'] ?? '').toString(),
+      coverUrl: (rawCover == null || rawCover.isEmpty) ? null : rawCover,
+    );
+  }
 }
-
-const _favBooks = [
-  _FavBook(
-    'Hujan',
-    'Tere Liye',
-    '22 Days',
-    coverAsset: 'assets/images/hujan.jpeg',
-  ),
-  _FavBook(
-    'Aldebaran',
-    'Tere Liye',
-    '10 Days',
-    coverAsset: 'assets/images/aldebaran.jpeg',
-  ),
-];
 
 class _Genre {
   final String name;
@@ -286,6 +283,7 @@ class StatsScreen extends StatefulWidget {
 class _StatsScreenState extends State<StatsScreen> {
   int _filter = 0;
   ReadingStats? _stats;
+  List<_FavBook> _favoriteBooks = const [];
   bool _isLoading = true;
   String? _errorMessage;
 
@@ -301,16 +299,21 @@ class _StatsScreenState extends State<StatsScreen> {
       _errorMessage = null;
     });
     try {
-      final json = await AuthService.getReadingStatistics();
+      final statsFuture = AuthService.getReadingStatistics();
+      final favsFuture = AuthService.getFavoriteBooks();
+      final json = await statsFuture;
+      final favsJson = await favsFuture;
       if (!mounted) return;
       setState(() {
         _stats = ReadingStats.fromJson(json);
+        _favoriteBooks = favsJson.map(_FavBook.fromJson).toList();
         _isLoading = false;
       });
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _stats = null;
+        _favoriteBooks = const [];
         _errorMessage = e.toString().replaceFirst('Exception: ', '');
         _isLoading = false;
       });
@@ -386,9 +389,9 @@ class _StatsScreenState extends State<StatsScreen> {
                 child: _SummaryGrid(stats: _stats, filterIndex: _filter),
               ),
               const SizedBox(height: 22),
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 16),
-                child: _FavoriteBooksCard(),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: _FavoriteBooksCard(books: _favoriteBooks),
               ),
               const SizedBox(height: 22),
               const Padding(
@@ -829,7 +832,9 @@ class _ProgressBar extends StatelessWidget {
 
 // ─────────────────────── Favorite books ───────────────────────
 class _FavoriteBooksCard extends StatelessWidget {
-  const _FavoriteBooksCard();
+  final List<_FavBook> books;
+
+  const _FavoriteBooksCard({required this.books});
 
   @override
   Widget build(BuildContext context) {
@@ -853,10 +858,29 @@ class _FavoriteBooksCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 16),
-          for (int i = 0; i < _favBooks.length; i++) ...[
-            _FavBookTile(book: _favBooks[i]),
-            if (i != _favBooks.length - 1) const SizedBox(height: 14),
-          ],
+          if (books.isEmpty)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 18),
+              decoration: BoxDecoration(
+                color: _kInset,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: const Text(
+                'Belum ada buku favorit',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontFamily: _kSans,
+                  fontSize: 13.5,
+                  color: _kMuted,
+                ),
+              ),
+            )
+          else
+            for (int i = 0; i < books.length; i++) ...[
+              _FavBookTile(book: books[i]),
+              if (i != books.length - 1) const SizedBox(height: 14),
+            ],
         ],
       ),
     );
@@ -885,10 +909,10 @@ class _FavBookTile extends StatelessWidget {
             child: SizedBox(
               width: 34,
               height: 48,
-              child: book.coverAsset == null
+              child: book.coverUrl == null
                   ? placeholder
-                  : Image.asset(
-                      book.coverAsset!,
+                  : Image.network(
+                      book.coverUrl!,
                       fit: BoxFit.cover,
                       errorBuilder: (ctx, err, stack) => placeholder,
                     ),
