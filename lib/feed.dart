@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'services/auth_services.dart';
+import 'services/post_service.dart';
 
 void main() => runApp(
   const MaterialApp(debugShowCheckedModeBanner: false, home: FeedPage()),
@@ -50,9 +52,97 @@ class _FeedPageState extends State<FeedPage> {
   /// Handle akun yang diblokir (postingannya disembunyikan dari feed).
   final Set<String> _blocked = {};
 
+  /// Data unggahan asli dari backend Laravel
+  List<Map<String, dynamic>> _posts = [];
+  bool _isLoading = true;
+  String? _errorMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadPosts();
+  }
+
+  // Mengambil daftar unggahan terbaru dari server
+  Future<void> _loadPosts() async {
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
+    try {
+      final data = await PostService.getPosts();
+      if (!mounted) return;
+      setState(() {
+        _posts = data;
+        _isLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _errorMessage = e.toString().replaceFirst('Exception: ', '');
+        _isLoading = false;
+      });
+    }
+  }
+
+  // Membuka form edit postingan diri sendiri
+  Future<void> _editPost(Map<String, dynamic> post) async {
+    final updated = await showShareQuoteSheet(
+      context,
+      idPost: post['id_post'] as int,
+      initialCaption: post['caption']?.toString() ?? '',
+      initialStatus: post['post_status']?.toString() ?? 'public',
+    );
+    if (updated == true) {
+      _loadPosts();
+    }
+  }
+
+  // Menampilkan dialog konfirmasi lalu menghapus postingan diri sendiri
+  Future<void> _deletePost(Map<String, dynamic> post) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Hapus Unggahan?'),
+        content: const Text(
+          'Unggahan yang dihapus tidak dapat dikembalikan lagi.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: FilledButton.styleFrom(backgroundColor: _danger),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm != true) return;
+
+    try {
+      final msg = await PostService.deletePost(post['id_post'] as int);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(msg)));
+      _loadPosts();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
+        );
+    }
+  }
+
   void _blockUser(String handle, String name) {
     if (!mounted) return;
-    // TODO: kirim permintaan blokir ke backend
     setState(() => _blocked.add(handle));
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -62,7 +152,6 @@ class _FeedPageState extends State<FeedPage> {
           action: SnackBarAction(
             label: 'Urungkan',
             onPressed: () {
-              // TODO: batalkan blokir di backend
               if (mounted) setState(() => _blocked.remove(handle));
             },
           ),
@@ -72,58 +161,138 @@ class _FeedPageState extends State<FeedPage> {
 
   @override
   Widget build(BuildContext context) {
-    final julianBlocked = _blocked.contains('@julianm');
+    final visiblePosts = _posts
+        .where((p) => !_blocked.contains(p['author_handle']))
+        .toList();
 
     return Scaffold(
       backgroundColor: _bg,
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.only(bottom: 24),
-          children: [
-            const _FeedHeader(),
-            const SizedBox(height: 6),
-            _TabChips(
-              labels: const ['Aktivitas', 'Catatan Pinggir', 'Klub'],
-              trailing: PopupMenuButton<String>(
-                onSelected: (_) {},
-                itemBuilder: (_) => const [
-                  PopupMenuItem(value: 'terbaru', child: Text('Terbaru')),
-                  PopupMenuItem(value: 'populer', child: Text('Populer')),
-                ],
-                child: const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 8, vertical: 12),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        'TERBARU',
-                        style: TextStyle(
-                          color: _muted,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 1.2,
+        child: RefreshIndicator(
+          onRefresh: _loadPosts,
+          child: ListView(
+            padding: const EdgeInsets.only(bottom: 24),
+            children: [
+              const _FeedHeader(),
+              const SizedBox(height: 6),
+              _TabChips(
+                labels: const ['Aktivitas', 'Catatan Pinggir', 'Klub'],
+                trailing: PopupMenuButton<String>(
+                  onSelected: (_) {},
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(value: 'terbaru', child: Text('Terbaru')),
+                    PopupMenuItem(value: 'populer', child: Text('Populer')),
+                  ],
+                  child: const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'TERBARU',
+                          style: TextStyle(
+                            color: _muted,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 1.2,
+                          ),
                         ),
-                      ),
-                      Icon(Icons.keyboard_arrow_down, color: _muted),
-                    ],
+                        Icon(Icons.keyboard_arrow_down, color: _muted),
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
-            const SizedBox(height: 16),
-            const _Composer(),
-            if (!julianBlocked) ...[
               const SizedBox(height: 16),
-              _QuotePostCard(
-                name: 'Julian Mahesa',
-                handle: '@julianm',
-                time: '2 JAM LALU',
-                showReadingLabel: true,
-                avatarColors: const [Color(0xFF5B3A29), Color(0xFFB08968)],
-                onBlock: () => _blockUser('@julianm', 'Julian Mahesa'),
-              ),
+              _Composer(onPostCreated: _loadPosts),
+              const SizedBox(height: 16),
+              if (_isLoading)
+                const Padding(
+                  padding: EdgeInsets.all(32),
+                  child: Center(child: CircularProgressIndicator(color: _ink)),
+                )
+              else if (_errorMessage != null)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Container(
+                    padding: const EdgeInsets.all(20),
+                    decoration: BoxDecoration(
+                      color: _card,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Column(
+                      children: [
+                        Text(
+                          _errorMessage!,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: _muted, fontSize: 14),
+                        ),
+                        const SizedBox(height: 12),
+                        FilledButton(
+                          onPressed: _loadPosts,
+                          style: FilledButton.styleFrom(backgroundColor: _ink),
+                          child: const Text('Coba Lagi'),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              else if (visiblePosts.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Container(
+                    padding: const EdgeInsets.all(24),
+                    decoration: BoxDecoration(
+                      color: _card,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: const Column(
+                      children: [
+                        Icon(Icons.auto_stories_outlined, size: 32, color: _muted),
+                        SizedBox(height: 8),
+                        Text(
+                          'Belum ada unggahan di linimasa',
+                          style: TextStyle(
+                            fontFamily: _serif,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        SizedBox(height: 4),
+                        Text(
+                          'Jadilah yang pertama membagikan kutipan atau refleksi bacaan hari ini!',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: _muted, fontSize: 14),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              else
+                for (final post in visiblePosts) ...[
+                  _QuotePostCard(
+                    name: post['author_name']?.toString() ?? 'Pengguna',
+                    handle: post['author_handle']?.toString() ?? '@reader',
+                    time: post['created_at']?.toString() ?? '',
+                    caption: post['caption']?.toString() ?? '',
+                    postStatus: post['post_status']?.toString() ?? 'public',
+                    isOwner: post['is_owner'] == true,
+                    showBookBox: post['book_name'] != null,
+                    bookName: post['book_name']?.toString(),
+                    bookAuthor: post['book_author']?.toString(),
+                    quote: post['isi_kutipan']?.toString(),
+                    avatarColors: const [Color(0xFF5B3A29), Color(0xFFB08968)],
+                    onBlock: () => _blockUser(
+                      post['author_handle']?.toString() ?? '@reader',
+                      post['author_name']?.toString() ?? 'Pengguna',
+                    ),
+                    onEdit: () => _editPost(post),
+                    onDelete: () => _deletePost(post),
+                  ),
+                  const SizedBox(height: 16),
+                ],
             ],
-          ],
+          ),
         ),
       ),
     );
@@ -446,7 +615,8 @@ class _FeedHeader extends StatelessWidget {
 }
 
 class _Composer extends StatelessWidget {
-  const _Composer();
+  final VoidCallback? onPostCreated;
+  const _Composer({this.onPostCreated});
 
   @override
   Widget build(BuildContext context) {
@@ -468,7 +638,12 @@ class _Composer extends StatelessWidget {
             Expanded(
               child: InkWell(
                 borderRadius: BorderRadius.circular(14),
-                onTap: () => showShareQuoteSheet(context),
+                onTap: () async {
+                  final created = await showShareQuoteSheet(context);
+                  if (created == true) {
+                    onPostCreated?.call();
+                  }
+                },
                 child: Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
@@ -706,25 +881,47 @@ class _StatsCard extends StatelessWidget {
 
 class _QuotePostCard extends StatelessWidget {
   final String name, handle, time;
+  final String? caption;
+  final String? postStatus;
+  final bool isOwner;
+  final bool showBookBox;
+  final String? bookName;
+  final String? bookAuthor;
+  final String? quote;
   final bool showReadingLabel;
   final bool bigQuote;
   final bool linkToProfile;
   final List<Color> avatarColors;
   final VoidCallback? onBlock;
+  final VoidCallback? onEdit;
+  final VoidCallback? onDelete;
 
   const _QuotePostCard({
     required this.name,
     required this.handle,
     required this.time,
     required this.avatarColors,
+    this.caption,
+    this.postStatus,
+    this.isOwner = false,
+    this.showBookBox = true,
+    this.bookName,
+    this.bookAuthor,
+    this.quote,
     this.showReadingLabel = false,
     this.bigQuote = false,
     this.linkToProfile = true,
     this.onBlock,
+    this.onEdit,
+    this.onDelete,
   });
 
   @override
   Widget build(BuildContext context) {
+    final hasQuote = quote != null && quote!.trim().isNotEmpty;
+    final hasCaption = caption != null && caption!.trim().isNotEmpty;
+    final mainText = hasQuote ? quote! : (hasCaption ? caption! : _quoteText);
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Container(
@@ -736,7 +933,6 @@ class _QuotePostCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // header: (avatar + nama → buka profil) + titik tiga di kanan atas
             Row(
               children: [
                 Expanded(
@@ -792,14 +988,34 @@ class _QuotePostCard extends StatelessWidget {
                                 ],
                               ),
                               const SizedBox(height: 2),
-                              Text(
-                                time,
-                                style: const TextStyle(
-                                  color: _muted,
-                                  fontSize: 13,
-                                  letterSpacing: 1.2,
-                                  fontWeight: FontWeight.w600,
-                                ),
+                              Row(
+                                children: [
+                                  Text(
+                                    time,
+                                    style: const TextStyle(
+                                      color: _muted,
+                                      fontSize: 12,
+                                      letterSpacing: 0.8,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  if (postStatus == 'privat') ...[
+                                    const SizedBox(width: 8),
+                                    const Icon(
+                                      Icons.lock_outline,
+                                      size: 13,
+                                      color: _muted,
+                                    ),
+                                    const SizedBox(width: 2),
+                                    const Text(
+                                      'Privat',
+                                      style: TextStyle(
+                                        color: _muted,
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                  ],
+                                ],
                               ),
                             ],
                           ),
@@ -808,18 +1024,55 @@ class _QuotePostCard extends StatelessWidget {
                     ),
                   ),
                 ),
-                _PostMenuButton(author: name, handle: handle, onBlock: onBlock),
+                _PostMenuButton(
+                  author: name,
+                  handle: handle,
+                  isOwner: isOwner,
+                  onBlock: onBlock,
+                  onEdit: onEdit,
+                  onDelete: onDelete,
+                ),
               ],
             ),
-            const SizedBox(height: 12),
-            _BookBox(showLabel: showReadingLabel, bigTitle: bigQuote),
+            if (showBookBox && bookName != null) ...[
+              const SizedBox(height: 12),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: _chip,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      bookName!,
+                      style: const TextStyle(
+                        fontFamily: _serif,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    if (bookAuthor != null && bookAuthor!.isNotEmpty)
+                      Text(
+                        bookAuthor!,
+                        style: const TextStyle(color: _muted, fontSize: 14),
+                      ),
+                  ],
+                ),
+              ),
+            ] else if (showBookBox) ...[
+              const SizedBox(height: 12),
+              _BookBox(showLabel: showReadingLabel, bigTitle: bigQuote),
+            ],
             const SizedBox(height: 10),
             if (!bigQuote)
               const Icon(Icons.format_quote, color: _muted, size: 22),
             Padding(
               padding: EdgeInsets.symmetric(vertical: bigQuote ? 10 : 4),
               child: Text(
-                bigQuote ? '“$_quoteText”' : _quoteText,
+                bigQuote ? '“$mainText”' : mainText,
                 style: TextStyle(
                   fontFamily: _serif,
                   fontStyle: FontStyle.italic,
@@ -828,28 +1081,12 @@ class _QuotePostCard extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(height: 10),
-            Container(
-              width: double.infinity,
-              padding: EdgeInsets.symmetric(vertical: bigQuote ? 14 : 28),
-              decoration: BoxDecoration(
-                color: _chip,
-                borderRadius: BorderRadius.circular(14),
-              ),
-              alignment: Alignment.center,
-              child: const Text(
-                'ENDING',
-                style: TextStyle(
-                  color: _muted,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 2,
-                ),
-              ),
-            ),
-            const SizedBox(height: 14),
-            const Text(_descText, style: TextStyle(fontSize: 14, height: 2.0)),
+            if (hasQuote && hasCaption) ...[
+              const SizedBox(height: 8),
+              Text(caption!, style: const TextStyle(fontSize: 14, height: 1.7)),
+            ],
             const SizedBox(height: 12),
-            const _PostActions(likes: 48, comments: 12),
+            const _PostActions(likes: 0, comments: 0),
           ],
         ),
       ),
@@ -1244,16 +1481,26 @@ class _HujanCover extends StatelessWidget {
 class _PostMenuButton extends StatelessWidget {
   final String author;
   final String handle;
+  final bool isOwner;
   final VoidCallback? onBlock;
+  final VoidCallback? onEdit;
+  final VoidCallback? onDelete;
 
   const _PostMenuButton({
     required this.author,
     required this.handle,
+    this.isOwner = false,
     this.onBlock,
+    this.onEdit,
+    this.onDelete,
   });
 
   Future<void> _onSelected(BuildContext context, String value) async {
-    if (value == 'report') {
+    if (value == 'edit') {
+      onEdit?.call();
+    } else if (value == 'delete') {
+      onDelete?.call();
+    } else if (value == 'report') {
       await showReportDialog(context, author: author);
     } else if (value == 'block') {
       final ok = await showBlockDialog(context, author: author, handle: handle);
@@ -1273,47 +1520,89 @@ class _PostMenuButton extends StatelessWidget {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       icon: const Icon(Icons.more_horiz, color: _muted, size: 24),
       onSelected: (value) => _onSelected(context, value),
-      itemBuilder: (_) => [
-        const PopupMenuItem<String>(
-          value: 'report',
-          child: Row(
-            children: [
-              Icon(Icons.flag_outlined, size: 20, color: _danger),
-              SizedBox(width: 10),
-              Text(
-                'Laporkan postingan',
-                style: TextStyle(
-                  color: _danger,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w500,
-                ),
+      itemBuilder: (_) {
+        if (isOwner) {
+          return const [
+            PopupMenuItem<String>(
+              value: 'edit',
+              child: Row(
+                children: [
+                  Icon(Icons.edit_outlined, size: 20, color: _ink),
+                  SizedBox(width: 10),
+                  Text(
+                    'Edit postingan',
+                    style: TextStyle(
+                      color: _ink,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
               ),
-            ],
-          ),
-        ),
-        const PopupMenuDivider(height: 1),
-        PopupMenuItem<String>(
-          value: 'block',
-          child: Row(
-            children: [
-              const Icon(Icons.block, size: 20, color: _danger),
-              const SizedBox(width: 10),
-              Flexible(
-                child: Text(
-                  'Blokir $handle',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+            ),
+            PopupMenuDivider(height: 1),
+            PopupMenuItem<String>(
+              value: 'delete',
+              child: Row(
+                children: [
+                  Icon(Icons.delete_outline, size: 20, color: _danger),
+                  SizedBox(width: 10),
+                  Text(
+                    'Hapus postingan',
+                    style: TextStyle(
+                      color: _danger,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ];
+        }
+
+        return [
+          const PopupMenuItem<String>(
+            value: 'report',
+            child: Row(
+              children: [
+                Icon(Icons.flag_outlined, size: 20, color: _danger),
+                SizedBox(width: 10),
+                Text(
+                  'Laporkan postingan',
+                  style: TextStyle(
                     color: _danger,
                     fontSize: 15,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
-      ],
+          const PopupMenuDivider(height: 1),
+          PopupMenuItem<String>(
+            value: 'block',
+            child: Row(
+              children: [
+                const Icon(Icons.block, size: 20, color: _danger),
+                const SizedBox(width: 10),
+                Flexible(
+                  child: Text(
+                    'Blokir $handle',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: _danger,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ];
+      },
     );
   }
 }
@@ -1711,8 +2000,13 @@ class _ReasonTile extends StatelessWidget {
 //  5. BOTTOM SHEET: BAGIKAN KUTIPAN (ukuran diperkecil)
 // ═══════════════════════════════════════════════════════════════
 
-Future<void> showShareQuoteSheet(BuildContext context) {
-  return showModalBottomSheet(
+Future<bool?> showShareQuoteSheet(
+  BuildContext context, {
+  int? idPost,
+  String? initialCaption,
+  String? initialStatus,
+}) {
+  return showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
@@ -1721,7 +2015,11 @@ Future<void> showShareQuoteSheet(BuildContext context) {
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
     ),
-    builder: (_) => const ShareQuoteSheet(),
+    builder: (_) => ShareQuoteSheet(
+      idPost: idPost,
+      initialCaption: initialCaption,
+      initialStatus: initialStatus,
+    ),
   );
 }
 
@@ -1732,26 +2030,95 @@ class _Tag {
 }
 
 class ShareQuoteSheet extends StatefulWidget {
-  const ShareQuoteSheet({super.key});
+  final int? idPost;
+  final String? initialCaption;
+  final String? initialStatus;
+
+  const ShareQuoteSheet({
+    super.key,
+    this.idPost,
+    this.initialCaption,
+    this.initialStatus,
+  });
 
   @override
   State<ShareQuoteSheet> createState() => _ShareQuoteSheetState();
 }
 
 class _ShareQuoteSheetState extends State<ShareQuoteSheet> {
-  final _ctrl = TextEditingController(text: '“$_quoteText”');
-  bool _public = true;
+  late final TextEditingController _ctrl;
+  late bool _public;
   bool _bold = false, _italic = true, _underline = false;
+  bool _isSubmitting = false;
+  String _userName = 'Pengguna';
 
   final List<_Tag> _tags = [
     const _Tag('#KotaDanKeinginan'),
     const _Tag('Suasana: Kopi & Hujan', mood: true),
   ];
 
+  bool get _isEdit => widget.idPost != null;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = TextEditingController(text: widget.initialCaption ?? '');
+    _public = (widget.initialStatus ?? 'public') == 'public';
+    _loadUserName();
+  }
+
+  Future<void> _loadUserName() async {
+    final name = await AuthService.getUserName();
+    if (mounted && name != null && name.isNotEmpty) {
+      setState(() => _userName = name);
+    }
+  }
+
   @override
   void dispose() {
     _ctrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _submitPost() async {
+    final text = _ctrl.text.trim();
+    if (text.isEmpty) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(content: Text('Tulis kutipan atau caption dulu ya.')),
+        );
+      return;
+    }
+
+    setState(() => _isSubmitting = true);
+    try {
+      final status = _public ? 'public' : 'privat';
+      final message = _isEdit
+          ? await PostService.updatePost(
+              idPost: widget.idPost!,
+              caption: text,
+              postStatus: status,
+            )
+          : await PostService.createPost(
+              caption: text,
+              postStatus: status,
+            );
+
+      if (!mounted) return;
+      Navigator.pop(context, true);
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(message)));
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isSubmitting = false);
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
+        );
+    }
   }
 
   Future<void> _addMood() async {
@@ -1786,12 +2153,13 @@ class _ShareQuoteSheetState extends State<ShareQuoteSheet> {
   @override
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    final initialChar = _userName.isNotEmpty ? _userName[0].toUpperCase() : 'U';
+
     return Padding(
       padding: EdgeInsets.only(bottom: bottomInset),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // drag handle
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Container(
@@ -1803,7 +2171,6 @@ class _ShareQuoteSheetState extends State<ShareQuoteSheet> {
               ),
             ),
           ),
-          // title
           SizedBox(
             height: 48,
             child: Stack(
@@ -1817,22 +2184,23 @@ class _ShareQuoteSheetState extends State<ShareQuoteSheet> {
                     icon: const Icon(Icons.close, size: 22),
                   ),
                 ),
-                const Text(
-                  'Bagikan Kutipan',
-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+                Text(
+                  _isEdit ? 'Edit Unggahan' : 'Bagikan Kutipan',
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ],
             ),
           ),
           const Divider(height: 1, color: Color(0xFFE6E5E2)),
-          // body
           Flexible(
             child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // user row
                   Row(
                     children: [
                       Container(
@@ -1841,10 +2209,10 @@ class _ShareQuoteSheetState extends State<ShareQuoteSheet> {
                           shape: BoxShape.circle,
                           color: Color(0xFFE0A23B),
                         ),
-                        child: const _Avatar(
+                        child: _Avatar(
                           size: 46,
-                          initials: 'JM',
-                          colors: [Color(0xFF2B2623), Color(0xFF2B2623)],
+                          initials: initialChar,
+                          colors: const [Color(0xFF2B2623), Color(0xFF2B2623)],
                         ),
                       ),
                       const SizedBox(width: 10),
@@ -1852,32 +2220,14 @@ class _ShareQuoteSheetState extends State<ShareQuoteSheet> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Row(
-                              children: [
-                                Flexible(
-                                  child: Text(
-                                    'Julian Mahesa',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.w700,
-                                      fontSize: 15,
-                                    ),
-                                  ),
-                                ),
-                                SizedBox(width: 6),
-                                Flexible(
-                                  child: Text(
-                                    '@julianm',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      color: _muted,
-                                      fontSize: 13,
-                                    ),
-                                  ),
-                                ),
-                              ],
+                            Text(
+                              _userName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 15,
+                              ),
                             ),
                             const SizedBox(height: 4),
                             Container(
@@ -1925,7 +2275,6 @@ class _ShareQuoteSheetState extends State<ShareQuoteSheet> {
                     ],
                   ),
                   const SizedBox(height: 12),
-                  // toolbar B I U
                   Row(
                     children: [
                       Container(
@@ -1983,10 +2332,10 @@ class _ShareQuoteSheetState extends State<ShareQuoteSheet> {
                     ],
                   ),
                   const SizedBox(height: 8),
-                  // editor
                   TextField(
                     controller: _ctrl,
                     maxLines: null,
+                    minLines: 4,
                     cursorColor: _accent,
                     style: TextStyle(
                       fontFamily: _serif,
@@ -2002,75 +2351,10 @@ class _ShareQuoteSheetState extends State<ShareQuoteSheet> {
                       isDense: true,
                       border: InputBorder.none,
                       contentPadding: EdgeInsets.zero,
-                      hintText: 'Tulis kutipan…',
+                      hintText: 'Tulis kutipan atau refleksi bacaanmu…',
                     ),
                   ),
                   const SizedBox(height: 12),
-                  // related book
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: const Color(0xFFE0DFDB)),
-                    ),
-                    child: Row(
-                      children: [
-                        const _HujanCover(width: 42, height: 63),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Wrap(
-                                crossAxisAlignment: WrapCrossAlignment.center,
-                                spacing: 8,
-                                runSpacing: 4,
-                                children: [
-                                  _Pill(
-                                    label: 'BUKU TERKAIT',
-                                    bg: _accentBg,
-                                    fg: _accent,
-                                    bold: true,
-                                    fontSize: 11,
-                                  ),
-                                  const Text(
-                                    'Hal. 42',
-                                    style: TextStyle(
-                                      color: _muted,
-                                      fontSize: 13,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 4),
-                              const Text(
-                                'Hujan',
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              const Text(
-                                'Tere Liye  •  2016',
-                                style: TextStyle(color: _muted, fontSize: 13),
-                              ),
-                            ],
-                          ),
-                        ),
-                        IconButton(
-                          onPressed: () {},
-                          icon: const Icon(
-                            Icons.edit_outlined,
-                            color: _muted,
-                            size: 20,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  // tags
                   Wrap(
                     spacing: 8,
                     runSpacing: 6,
@@ -2125,7 +2409,6 @@ class _ShareQuoteSheetState extends State<ShareQuoteSheet> {
               ),
             ),
           ),
-          // send button
           Container(
             decoration: const BoxDecoration(
               border: Border(top: BorderSide(color: Color(0xFFE6E5E2))),
@@ -2135,36 +2418,36 @@ class _ShareQuoteSheetState extends State<ShareQuoteSheet> {
               width: double.infinity,
               height: 48,
               child: FilledButton(
-                onPressed: () {
-                  Navigator.pop(context);
-                  ScaffoldMessenger.of(context)
-                    ..hideCurrentSnackBar()
-                    ..showSnackBar(
-                      const SnackBar(
-                        content: Text('Kutipan berhasil diposting!'),
-                      ),
-                    );
-                },
+                onPressed: _isSubmitting ? null : _submitPost,
                 style: FilledButton.styleFrom(
                   backgroundColor: _ink,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
                   ),
                 ),
-                child: const Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      'Kirim Kutipan',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
+                child: _isSubmitting
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            _isEdit ? 'Simpan Perubahan' : 'Kirim Kutipan',
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          const Icon(Icons.arrow_forward, size: 20),
+                        ],
                       ),
-                    ),
-                    SizedBox(width: 8),
-                    Icon(Icons.arrow_forward, size: 20),
-                  ],
-                ),
               ),
             ),
           ),

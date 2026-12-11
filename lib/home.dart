@@ -992,10 +992,16 @@ class _HomeScreenState extends State<HomeScreen> {
               padding: const EdgeInsets.only(right: 6),
               child: ChoiceChip(
                 label: Text(genre),
-                selected: _selectedGenre == genre,
+                selected: genre == 'All'
+                    ? !_hasActiveFilter
+                    : _selectedGenre == genre,
                 onSelected: (_) {
-                  setState(() => _selectedGenre = genre);
-                  _fetchBooks();
+                  if (genre == 'All') {
+                    _resetFilters();
+                  } else {
+                    setState(() => _selectedGenre = genre);
+                    _fetchBooks();
+                  }
                 },
                 showCheckmark: false,
                 selectedColor: kInk,
@@ -1008,7 +1014,11 @@ class _HomeScreenState extends State<HomeScreen> {
                 labelStyle: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
-                  color: _selectedGenre == genre ? Colors.white : kInk,
+                  color: (genre == 'All'
+                          ? !_hasActiveFilter
+                          : _selectedGenre == genre)
+                      ? Colors.white
+                      : kInk,
                 ),
               ),
             ),
