@@ -62,22 +62,6 @@ class _FavBook {
   }
 }
 
-class _Genre {
-  final String name;
-  final int percent;
-  final int books;
-  final Color color;
-
-  const _Genre(this.name, this.percent, this.books, this.color);
-}
-
-const _genres = [
-  _Genre('Sastra Klasik', 45, 15, Color(0xFF111111)),
-  _Genre('Filsafat & Eksistensialisme', 30, 10, Color(0xFF5E5A52)),
-  _Genre('Realisme Magis', 15, 5, Color(0xFF6E6E6B)),
-  _Genre('Lainnya / Esai Kritik', 10, 4, Color(0xFFC4C6C4)),
-];
-
 // ─────────────────────── Model Statistik ───────────────────────
 class ReadingStats {
   final int? userId;
@@ -98,6 +82,7 @@ class ReadingStats {
   final int? weeklyCompletedBooks;
   final int? weeklyTotalPagesRead;
   final num? weeklyAveragePagesPerDay;
+  final int? weeklyBookReviews;
 
   final String? monthlyLabel;
   final String? monthlyMonthName;
@@ -106,16 +91,27 @@ class ReadingStats {
   final int? monthlyCompletedBooks;
   final int? monthlyTotalPagesRead;
   final num? monthlyAveragePagesPerDay;
+  final int? monthlyBookReviews;
+
+  final String? yearlyLabel;
+  final int? yearlyYear;
+  final String? yearlyStartDate;
+  final String? yearlyEndDate;
+  final int? yearlyCompletedBooks;
+  final int? yearlyTotalPagesRead;
+  final num? yearlyAveragePagesPerDay;
+  final int? yearlyBookReviews;
 
   final int? allTimeCompletedBooks;
   final int? allTimeTotalPagesRead;
   final int? allTimeCurrentlyReadingBooks;
+  final int? allTimeBookReviews;
+
+  final List<({String name, int books, int percent})> genrePreferences;
 
   // Field berikut belum tersedia pada response GET /api/reading-statistics
-  final int? bookReviews;
   final int? targetBooks;
   final List<({String title, String author, String? coverUrl})>? favoriteBooks;
-  final List<({String name, int percent, int books, Color color})>? genres;
 
   const ReadingStats({
     this.userId,
@@ -131,6 +127,7 @@ class ReadingStats {
     this.weeklyCompletedBooks,
     this.weeklyTotalPagesRead,
     this.weeklyAveragePagesPerDay,
+    this.weeklyBookReviews,
     this.monthlyLabel,
     this.monthlyMonthName,
     this.monthlyStartDate,
@@ -138,13 +135,22 @@ class ReadingStats {
     this.monthlyCompletedBooks,
     this.monthlyTotalPagesRead,
     this.monthlyAveragePagesPerDay,
+    this.monthlyBookReviews,
+    this.yearlyLabel,
+    this.yearlyYear,
+    this.yearlyStartDate,
+    this.yearlyEndDate,
+    this.yearlyCompletedBooks,
+    this.yearlyTotalPagesRead,
+    this.yearlyAveragePagesPerDay,
+    this.yearlyBookReviews,
     this.allTimeCompletedBooks,
     this.allTimeTotalPagesRead,
     this.allTimeCurrentlyReadingBooks,
-    this.bookReviews,
+    this.allTimeBookReviews,
+    this.genrePreferences = const [],
     this.targetBooks,
     this.favoriteBooks,
-    this.genres,
   });
 
   factory ReadingStats.fromJson(Map<String, dynamic> json) {
@@ -162,6 +168,9 @@ class ReadingStats {
 
     final rawMonthly = data['monthly'];
     final monthly = rawMonthly is Map ? rawMonthly : const <String, dynamic>{};
+
+    final rawYearly = data['yearly'];
+    final yearly = rawYearly is Map ? rawYearly : const <String, dynamic>{};
 
     final rawAllTime = data['all_time'];
     final allTime = rawAllTime is Map ? rawAllTime : const <String, dynamic>{};
@@ -196,6 +205,20 @@ class ReadingStats {
       }
     }
 
+    final rawGenres = data['genre_preferences'];
+    final parsedGenres = <({String name, int books, int percent})>[];
+    if (rawGenres is List) {
+      for (final item in rawGenres) {
+        if (item is Map) {
+          final name = (item['name'] ?? '').toString().trim();
+          if (name.isEmpty) continue;
+          final books = (item['books'] as num?)?.toInt() ?? 0;
+          final percent = (item['percent'] as num?)?.toInt() ?? 0;
+          parsedGenres.add((name: name, books: books, percent: percent));
+        }
+      }
+    }
+
     return ReadingStats(
       userId: (user['id'] as num?)?.toInt(),
       userName: user['name']?.toString(),
@@ -210,6 +233,7 @@ class ReadingStats {
       weeklyCompletedBooks: (weekly['completed_books'] as num?)?.toInt(),
       weeklyTotalPagesRead: (weekly['total_pages_read'] as num?)?.toInt(),
       weeklyAveragePagesPerDay: weekly['average_pages_per_day'] as num?,
+      weeklyBookReviews: (weekly['book_reviews'] as num?)?.toInt(),
       monthlyLabel: monthly['label']?.toString(),
       monthlyMonthName: monthly['month_name']?.toString(),
       monthlyStartDate: monthly['start_date']?.toString(),
@@ -217,11 +241,22 @@ class ReadingStats {
       monthlyCompletedBooks: (monthly['completed_books'] as num?)?.toInt(),
       monthlyTotalPagesRead: (monthly['total_pages_read'] as num?)?.toInt(),
       monthlyAveragePagesPerDay: monthly['average_pages_per_day'] as num?,
+      monthlyBookReviews: (monthly['book_reviews'] as num?)?.toInt(),
+      yearlyLabel: yearly['label']?.toString(),
+      yearlyYear: (yearly['year'] as num?)?.toInt(),
+      yearlyStartDate: yearly['start_date']?.toString(),
+      yearlyEndDate: yearly['end_date']?.toString(),
+      yearlyCompletedBooks: (yearly['completed_books'] as num?)?.toInt(),
+      yearlyTotalPagesRead: (yearly['total_pages_read'] as num?)?.toInt(),
+      yearlyAveragePagesPerDay: yearly['average_pages_per_day'] as num?,
+      yearlyBookReviews: (yearly['book_reviews'] as num?)?.toInt(),
       allTimeCompletedBooks:
           (allTime['total_completed_books'] as num?)?.toInt(),
       allTimeTotalPagesRead: (allTime['total_pages_read'] as num?)?.toInt(),
       allTimeCurrentlyReadingBooks:
           (allTime['currently_reading_books'] as num?)?.toInt(),
+      allTimeBookReviews: (allTime['book_reviews'] as num?)?.toInt(),
+      genrePreferences: parsedGenres,
     );
   }
 
@@ -237,21 +272,28 @@ class ReadingStats {
         return (
           completedBooks: weeklyCompletedBooks,
           totalPagesRead: weeklyTotalPagesRead,
-          bookReviews: bookReviews,
+          bookReviews: weeklyBookReviews,
           targetBooks: targetBooks,
         );
       case 1:
         return (
           completedBooks: monthlyCompletedBooks,
           totalPagesRead: monthlyTotalPagesRead,
-          bookReviews: bookReviews,
+          bookReviews: monthlyBookReviews,
+          targetBooks: targetBooks,
+        );
+      case 2:
+        return (
+          completedBooks: yearlyCompletedBooks,
+          totalPagesRead: yearlyTotalPagesRead,
+          bookReviews: yearlyBookReviews,
           targetBooks: targetBooks,
         );
       case 3:
         return (
           completedBooks: allTimeCompletedBooks,
           totalPagesRead: allTimeTotalPagesRead,
-          bookReviews: bookReviews,
+          bookReviews: allTimeBookReviews,
           targetBooks: targetBooks,
         );
       default:
@@ -394,9 +436,11 @@ class _StatsScreenState extends State<StatsScreen> {
                 child: _FavoriteBooksCard(books: _favoriteBooks),
               ),
               const SizedBox(height: 22),
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 16),
-                child: _GenreCard(),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: _GenreCard(
+                  genrePreferences: _stats?.genrePreferences ?? const [],
+                ),
               ),
             ],
           ),
@@ -958,10 +1002,28 @@ class _FavBookTile extends StatelessWidget {
 
 // Bagian Kartu Genre di Statistik
 class _GenreCard extends StatelessWidget {
-  const _GenreCard();
+  static const _palette = [
+    Color(0xFF111111),
+    Color(0xFF5E5A52),
+    Color(0xFF6E6E6B),
+    Color(0xFFC4C6C4),
+  ];
+
+  final List<({String name, int books, int percent})> genrePreferences;
+
+  const _GenreCard({required this.genrePreferences});
+
+  Color _colorFor(int index, String name) {
+    if (name.toLowerCase().startsWith('lainnya')) {
+      return _palette.last;
+    }
+    return _palette[index % _palette.length];
+  }
 
   @override
   Widget build(BuildContext context) {
+    final hasPositivePercent = genrePreferences.any((g) => g.percent > 0);
+
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(16, 18, 16, 20),
@@ -991,74 +1053,100 @@ class _GenreCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 14),
-
-          // ── Garis persentase semua genre ──
-          ClipRRect(
-            borderRadius: BorderRadius.circular(100),
-            child: SizedBox(
-              height: 8,
-              child: Row(
-                children: [
-                  for (final g in _genres)
-                    Expanded(
-                      flex: g.percent,
-                      child: Container(color: g.color),
-                    ),
-                ],
+          if (genrePreferences.isEmpty)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 18),
+              decoration: BoxDecoration(
+                color: _kInset,
+                borderRadius: BorderRadius.circular(10),
               ),
-            ),
-          ),
-          const SizedBox(height: 14),
-
-          // ── Daftar genre (sekarang di bawah judul) ──
-          for (final g in _genres)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              child: Row(
-                children: [
-                  Container(
-                    width: 10,
-                    height: 10,
-                    decoration: BoxDecoration(
-                      color: g.color,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      g.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontFamily: _kSans,
-                        fontSize: 14,
-                        color: _kInk,
-                      ),
-                    ),
-                  ),
-                  Text.rich(
-                    TextSpan(
-                      style: const TextStyle(
-                        fontFamily: _kSans,
-                        fontSize: 13.5,
-                        color: _kBody,
-                      ),
-                      children: [
-                        TextSpan(
-                          text: '${g.percent}%',
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w700,
-                            color: _kInk,
+              child: const Text(
+                'Belum ada data genre. Tambahkan buku dengan genre ke library-mu.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontFamily: _kSans,
+                  fontSize: 13.5,
+                  color: _kMuted,
+                ),
+              ),
+            )
+          else ...[
+            if (hasPositivePercent) ...[
+              // ── Garis persentase semua genre ──
+              ClipRRect(
+                borderRadius: BorderRadius.circular(100),
+                child: SizedBox(
+                  height: 8,
+                  child: Row(
+                    children: [
+                      for (int i = 0; i < genrePreferences.length; i++)
+                        if (genrePreferences[i].percent > 0)
+                          Expanded(
+                            flex: genrePreferences[i].percent,
+                            child: Container(
+                              color: _colorFor(i, genrePreferences[i].name),
+                            ),
                           ),
-                        ),
-                        TextSpan(text: ' (${g.books} buku)'),
-                      ],
-                    ),
+                    ],
                   ),
-                ],
+                ),
               ),
-            ),
+              const SizedBox(height: 14),
+            ],
+
+            // ── Daftar genre (sekarang di bawah judul) ──
+            for (int i = 0; i < genrePreferences.length; i++)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 10,
+                      height: 10,
+                      decoration: BoxDecoration(
+                        color: _colorFor(i, genrePreferences[i].name),
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        genrePreferences[i].name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontFamily: _kSans,
+                          fontSize: 14,
+                          color: _kInk,
+                        ),
+                      ),
+                    ),
+                    Text.rich(
+                      TextSpan(
+                        style: const TextStyle(
+                          fontFamily: _kSans,
+                          fontSize: 13.5,
+                          color: _kBody,
+                        ),
+                        children: [
+                          TextSpan(
+                            text: '${genrePreferences[i].percent}%',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              color: _kInk,
+                            ),
+                          ),
+                          TextSpan(
+                            text: ' (${genrePreferences[i].books} buku)',
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
         ],
       ),
     );
