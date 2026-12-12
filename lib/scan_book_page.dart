@@ -1,9 +1,12 @@
 import 'dart:convert';
 import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:image_picker/image_picker.dart';
+
+import 'services/book_service.dart';
 
 const _bg = Color(0xFFF9F8F5);
 const _ink = Color(0xFF111111);
@@ -180,13 +183,50 @@ class _ScanBookPageState extends State<ScanBookPage> with SingleTickerProviderSt
 
     final cleanCode = rawCode.replaceAll(RegExp(r'[\s-]'), '');
 
-    // 1. Cek katalog lokal
-    ScannedBook? foundBook = _lookupLocalCatalog(cleanCode);
+    // 1. Cari ISBN melalui backend Open Library.
+    final searchResult = await BookService.searchBookByIsbn(cleanCode);
+    ScannedBook? foundBook;
 
-    // 2. Jika tidak ada di katalog lokal, coba ambil dari Open Library API
+    if (searchResult['success'] == true) {
+      final results = List<Map<String, dynamic>>.from(
+        searchResult['data'] ?? [],
+      );
+      if (results.isNotEmpty) {
+        final book = results.first;
+        foundBook = ScannedBook(
+          publisher: 'OPEN LIBRARY',
+          title: (book['book_name'] ?? 'Buku ISBN $rawCode').toString(),
+          author: (book['author'] ?? 'Penulis Buku').toString(),
+          year:
+              int.tryParse(book['tahun']?.toString() ?? '') ??
+              DateTime.now().year,
+          pages: int.tryParse(book['page']?.toString() ?? '') ?? 200,
+          isbn: rawCode,
+          rating: 4.5,
+          reviews: 'OpenLibrary Verified',
+        );
+      }
+    } else {
+      final message =
+          searchResult['message']?.toString() ?? 'Gagal mencari ISBN.';
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
+        );
+      }
+      if (searchResult['status_code'] == 422) {
+        if (mounted) setState(() => _isProcessing = false);
+        return;
+      }
+    }
+
+    // 2. Gunakan katalog lokal sebagai fallback jika pencarian tidak tersedia.
+    foundBook ??= _lookupLocalCatalog(cleanCode);
+
+    // 3. Fallback ke Open Library langsung jika backend tidak menemukan buku.
     foundBook ??= await _fetchOnlineBook(cleanCode, rawCode);
 
-    // 3. Fallback jika offline/tidak ditemukan
+    // 4. Tetap tampilkan ISBN agar pengguna dapat menyimpan detail manual.
     foundBook ??= ScannedBook(
       publisher: 'PUSTAKA UMUM',
       title: 'Buku ISBN $rawCode',

@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 
 import 'app_theme.dart';
 import 'scan_book_page.dart';
+import 'services/book_service.dart';
 import 'widgets/auth_widgets.dart';
 
 class TambahBukuScreen extends StatefulWidget {
@@ -51,6 +52,7 @@ class _TambahBukuScreenState extends State<TambahBukuScreen> {
   String statusTerpilih = 'Sedang Dibaca';
   // Foto sampul yang dipilih pengguna (null berarti belum ada foto)
   File? fotoSampul;
+  bool _isSubmitting = false;
 
   @override
   void dispose() {
@@ -64,29 +66,54 @@ class _TambahBukuScreenState extends State<TambahBukuScreen> {
   }
 
   // Saat tombol Simpan ditekan
-  void simpanBuku() {
-    if (formKey.currentState!.validate()) {
-      // TODO (backend): kirim data buku ke server/database.
-      // Data yang sudah tersedia: _isbnController.text, _judulController.text,
-      // _penulisController.text, _penerbitController.text, _tahunController.text,
-      // _halamanController.text, bahasaTerpilih, genreTerpilih, statusTerpilih
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Buku "${_judulController.text.trim()}" berhasil ditambahkan',
-          ),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-      Navigator.pop(context); // kembali ke Home
-    } else {
-      // Ada kolom yang belum benar, kasih tahu pembaca
+  Future<void> simpanBuku() async {
+    if (_isSubmitting) return;
+    if (!formKey.currentState!.validate()) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
             'Masih ada kolom yang belum diisi dengan benar. Cek tulisan merah di atas.',
           ),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
+    FocusScope.of(context).unfocus();
+    setState(() => _isSubmitting = true);
+
+    final res = await BookService.addBookToLibrary(
+      title: _judulController.text.trim(),
+      author: _penulisController.text.trim(),
+      isbn: _isbnController.text.trim(),
+      publisher: _penerbitController.text.trim(),
+      publicationYear: int.tryParse(_tahunController.text.trim()),
+      totalPages: int.tryParse(_halamanController.text.trim()),
+      language: bahasaTerpilih,
+      genres: genreTerpilih,
+      status: statusTerpilih,
+      coverImage: fotoSampul,
+    );
+
+    if (!mounted) return;
+    setState(() => _isSubmitting = false);
+
+    if (res['success'] == true) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Buku "${_judulController.text.trim()}" berhasil ditambahkan ke library',
+          ),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      Navigator.pop(context, true);
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('${res['message'] ?? 'Gagal menambahkan buku.'}'),
+          backgroundColor: Colors.red.shade800,
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -681,9 +708,18 @@ class _TambahBukuScreenState extends State<TambahBukuScreen> {
   // 6. Tombol Simpan
   Widget _tombolSimpan() {
     return ElevatedButton.icon(
-      onPressed: simpanBuku,
-      icon: const Icon(Icons.bookmark_border),
-      label: const Text('Simpan & Tambahkan ke Library'),
+      onPressed: _isSubmitting ? null : simpanBuku,
+      icon: _isSubmitting
+          ? const SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: Colors.white,
+              ),
+            )
+          : const Icon(Icons.bookmark_border),
+      label: Text(_isSubmitting ? 'Menyimpan...' : 'Simpan & Tambahkan ke Library'),
       style: ElevatedButton.styleFrom(shape: const StadiumBorder()),
     );
   }

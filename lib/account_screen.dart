@@ -36,8 +36,8 @@ BoxDecoration _cardDecoration() => BoxDecoration(
 );
 
 // ─────────────────────── Data profil & feed (dummy) ───────────────────────
-const _kName = 'Agustina';
-const _kHandle = '@agussmahtuah';
+const _kName = 'Reader';
+final _kHandle = '@${_kName.toLowerCase().replaceAll(' ', '')}';
 const _kBio =
     'Collecting editions, marginalia, and quiet hours. 34 books read this year.';
 
@@ -171,9 +171,9 @@ class _ProfileCard extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: 2),
-                        const Text(
+                        Text(
                           _kHandle,
-                          style: TextStyle(
+                          style: const TextStyle(
                             fontFamily: _kSans,
                             fontSize: 12.5,
                             color: _kMuted,
