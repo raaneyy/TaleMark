@@ -7,7 +7,6 @@ import 'library_screen.dart';
 import 'feed.dart';
 import 'widgets/statistik.dart';
 import 'widgets/talemark_header.dart';
-import 'widgets/add_quote_dialog.dart';
 import 'account_screen.dart';
 
 void main() => runApp(const TaleMarkApp());
@@ -172,23 +171,7 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-<<<<<<< HEAD
-  void _onAddBook() {
-=======
-  void _searchBooks(String query) {
-    final searchQuery = query.trim();
-    if (searchQuery.isEmpty) return;
-
-    FocusScope.of(context).unfocus();
-
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => BookSearchScreen(query: searchQuery)),
-    );
-  }
-
   Future<void> _onAddBook() async {
->>>>>>> cc6b17d6a1332607aeafaacf9e26849c0769ad06
     _closeMenu();
 
     final result = await Navigator.push<bool>(
@@ -211,7 +194,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _onAddQuote() {
     _closeMenu();
-    showAddQuoteDialog(context);
   }
 
   Widget _menuItem(IconData icon, String label, VoidCallback onTap) {
