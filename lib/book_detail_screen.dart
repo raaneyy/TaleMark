@@ -329,36 +329,39 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
   // ─────────────────────── BUILD ───────────────────────
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: _kBg,
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _buildTopBar(),
-              const SizedBox(height: 4),
-              _buildCover(),
-              const SizedBox(height: 22),
-              _buildTitleBlock(),
-              const SizedBox(height: 16),
-              _buildRatingPill(),
-              const SizedBox(height: 20),
-              _buildStatusTabs(),
-              if (_status == 1) ...[
-                const SizedBox(height: 12),
-                _buildProgressCard(),
+    return PopScope(
+      canPop: !_isSavingProgress,
+      child: Scaffold(
+        backgroundColor: _kBg,
+        body: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _buildTopBar(),
+                const SizedBox(height: 4),
+                _buildCover(),
+                const SizedBox(height: 22),
+                _buildTitleBlock(),
+                const SizedBox(height: 16),
+                _buildRatingPill(),
+                const SizedBox(height: 20),
+                _buildStatusTabs(),
+                if (_status == 1) ...[
+                  const SizedBox(height: 12),
+                  _buildProgressCard(),
+                ],
+                const SizedBox(height: 16),
+                _buildVerdict(),
+                const SizedBox(height: 16),
+                _buildReviewList(),
+                const SizedBox(height: 24),
+                _buildMarginaliaHeader(),
+                const SizedBox(height: 10),
+                ..._buildQuoteCards(),
               ],
-              const SizedBox(height: 16),
-              _buildVerdict(),
-              const SizedBox(height: 16),
-              _buildReviewList(),
-              const SizedBox(height: 24),
-              _buildMarginaliaHeader(),
-              const SizedBox(height: 10),
-              ..._buildQuoteCards(),
-            ],
+            ),
           ),
         ),
       ),
@@ -371,7 +374,9 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         IconButton(
-          onPressed: () => Navigator.of(context).maybePop(),
+          onPressed: _isSavingProgress
+              ? null
+              : () => Navigator.of(context).maybePop(),
           icon: const Icon(Icons.arrow_back_rounded, color: _kInk, size: 22),
         ),
         GestureDetector(

@@ -221,7 +221,7 @@ class _TimerScreenState extends State<TimerScreen> {
               const SizedBox(height: 40),
               _tombolKontrol(),
               const SizedBox(height: 40),
-              _kartuProgres(),
+              // _kartuProgres(),
             ],
           ),
         ),
@@ -254,24 +254,6 @@ class _TimerScreenState extends State<TimerScreen> {
                 ),
               ],
             ),
-          ),
-        ),
-        const SizedBox(width: 8),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          decoration: BoxDecoration(
-            color: AppTheme.fieldColor,
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: const Row(
-            children: [
-              Icon(Icons.cloud_outlined, size: 16, color: AppTheme.muted),
-              SizedBox(width: 6),
-              Text(
-                'Soft Rain',
-                style: TextStyle(fontSize: 12, color: AppTheme.muted),
-              ),
-            ],
           ),
         ),
       ],
@@ -364,89 +346,6 @@ class _TimerScreenState extends State<TimerScreen> {
           borderRadius: BorderRadius.circular(12),
         ),
         child: Icon(icon, size: 20),
-      ),
-    );
-  }
-
-  // kartu progres buku
-  Widget _kartuProgres() {
-    double progres =
-        halamanSekarang / totalHalaman; // contohnya kalau 238/304 = 0.78
-    int persen = (progres * 100)
-        .round(); // hasilnya bisa dibulatin kayak gini 78
-
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Sampul buku untuk sementara kotak abu-abu
-          Container(width: 56, height: 76, color: AppTheme.fieldColor),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    const Text(
-                      'ACTIVE CODEX',
-                      style: TextStyle(
-                        fontSize: 11,
-                        letterSpacing: 0.8,
-                        color: AppTheme.muted,
-                      ),
-                    ),
-                    const Spacer(),
-                    Text(
-                      '$persen%',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                ),
-                Text(judulBuku, style: AppTheme.serif(size: 20)),
-                Text(
-                  '$penulis · $penerbit',
-                  style: const TextStyle(fontSize: 12, color: AppTheme.muted),
-                ),
-                const SizedBox(height: 12),
-                LinearProgressIndicator(
-                  value: progres,
-                  minHeight: 4,
-                  color: Colors.black,
-                  backgroundColor: AppTheme.fieldColor,
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Text(
-                      'Page $halamanSekarang of $totalHalaman',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    const Spacer(),
-                    Text(
-                      estimasiSisa,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppTheme.muted,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
       ),
     );
   }
