@@ -1,7 +1,11 @@
 import 'dart:io';
+import 'dart:convert';
+import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:http/http.dart' as http;
+import 'package:tale_mark/services/auth_services.dart';
 
 import 'app_theme.dart';
 import 'scan_book_page.dart';
@@ -53,6 +57,7 @@ class _TambahBukuScreenState extends State<TambahBukuScreen> {
   // Foto sampul yang dipilih pengguna (null berarti belum ada foto)
   File? fotoSampul;
   bool _isSubmitting = false;
+  bool _isSaving = false;
 
   @override
   void dispose() {
@@ -72,7 +77,7 @@ class _TambahBukuScreenState extends State<TambahBukuScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-            'Masih ada kolom yang belum diisi dengan benar. Cek tulisan merah di atas.',
+            'Masih ada kolom yang belum diisi dengan benar.',
           ),
           behavior: SnackBarBehavior.floating,
         ),
@@ -80,43 +85,46 @@ class _TambahBukuScreenState extends State<TambahBukuScreen> {
       return;
     }
 
-    FocusScope.of(context).unfocus();
     setState(() => _isSubmitting = true);
+    try {
+      final res = await BookService.addBookToLibrary(
+        title: _judulController.text.trim(),
+        author: _penulisController.text.trim(),
+        isbn: _isbnController.text.trim(),
+        publisher: _penerbitController.text.trim(),
+        publicationYear: int.tryParse(_tahunController.text.trim()),
+        totalPages: int.tryParse(_halamanController.text.trim()),
+        language: bahasaTerpilih,
+        genres: genreTerpilih,
+        status: statusTerpilih,
+        coverImage: fotoSampul,
+      );
 
-    final res = await BookService.addBookToLibrary(
-      title: _judulController.text.trim(),
-      author: _penulisController.text.trim(),
-      isbn: _isbnController.text.trim(),
-      publisher: _penerbitController.text.trim(),
-      publicationYear: int.tryParse(_tahunController.text.trim()),
-      totalPages: int.tryParse(_halamanController.text.trim()),
-      language: bahasaTerpilih,
-      genres: genreTerpilih,
-      status: statusTerpilih,
-      coverImage: fotoSampul,
-    );
+      if (!mounted) return;
 
-    if (!mounted) return;
-    setState(() => _isSubmitting = false);
-
-    if (res['success'] == true) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Buku "${_judulController.text.trim()}" berhasil ditambahkan ke library',
+      if (res['success'] == true) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Buku "${_judulController.text.trim()}" berhasil ditambahkan ke library',
+            ),
+            behavior: SnackBarBehavior.floating,
           ),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-      Navigator.pop(context, true);
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('${res['message'] ?? 'Gagal menambahkan buku.'}'),
-          backgroundColor: Colors.red.shade800,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+        );
+        Navigator.pop(context, true);
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('${res['message'] ?? 'Gagal menambahkan buku.'}'),
+            backgroundColor: Colors.red.shade800,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isSubmitting = false);
+      }
     }
   }
 
@@ -433,8 +441,8 @@ class _TambahBukuScreenState extends State<TambahBukuScreen> {
           validator: (String? value) {
             if (value == null || value.isEmpty) return null; // boleh kosong
             String angka = value.replaceAll('-', '').replaceAll(' ', '');
-            if (angka.length != 10 && angka.length != 13) {
-              return 'ISBN harus 10 atau 13 digit';
+            if (angka.length != 13) {
+              return 'ISBN harus terdiri dari 13 digit';
             }
             return null;
           },
@@ -706,6 +714,7 @@ class _TambahBukuScreenState extends State<TambahBukuScreen> {
   }
 
   // 6. Tombol Simpan
+
   Widget _tombolSimpan() {
     return ElevatedButton.icon(
       onPressed: _isSubmitting ? null : simpanBuku,

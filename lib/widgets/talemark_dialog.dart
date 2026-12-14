@@ -1,5 +1,5 @@
 import 'dart:ui';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../app_theme.dart';
 
 /// Template dialog buat TaleMark. Isinya: latar blur, kotak putih, judul pake font serif, tombol kembali, dan tombol bertumpuk.

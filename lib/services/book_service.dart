@@ -429,6 +429,56 @@ static Future<bool> setLibraryFavorite(int id, bool value) async {
   }
 }
 
+static Future<JsonMap> updateLibraryReadingState({
+  required int id,
+  String? status,
+  int? currentPage,
+}) async {
+  if (status == null && currentPage == null) {
+    return {'success': false, 'message': 'Tidak ada perubahan untuk disimpan.'};
+  }
+
+  try {
+    final headers = await _authHeaders();
+    if (headers == null) {
+      return {'success': false, 'message': 'Silakan login terlebih dahulu.'};
+    }
+
+    final payload = <String, dynamic>{
+      'status': ?status,
+      'current_page': ?currentPage,
+    };
+    final response = await http
+        .patch(
+          Uri.parse('${AuthService.baseUrl}$libraryPath/$id'),
+          headers: headers,
+          body: jsonEncode(payload),
+        )
+        .timeout(const Duration(seconds: 10));
+    final decoded = response.body.isEmpty ? null : jsonDecode(response.body);
+    final body = decoded is Map ? JsonMap.from(decoded) : <String, dynamic>{};
+
+    if (response.statusCode >= 200 &&
+        response.statusCode < 300 &&
+        body['success'] != false) {
+      return {
+        'success': true,
+        'message': body['message'] ?? 'Perubahan berhasil disimpan.',
+      };
+    }
+
+    return {
+      'success': false,
+      'message': body['message'] ?? 'Gagal menyimpan perubahan buku.',
+    };
+  } catch (e) {
+    return {
+      'success': false,
+      'message': 'Tidak dapat menyimpan perubahan buku: $e',
+    };
+  }
+}
+
 static Future<JsonMap> addBookToLibrary({
   required String title,
   required String author,

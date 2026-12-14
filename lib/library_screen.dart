@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'book_detail_screen.dart';
 import 'services/book_service.dart';
@@ -42,7 +42,8 @@ String? _resolveLocalCoverAsset(String title) {
     (Color(0xFF5A3E36), Color(0xFF2E1F1B)),
     (Color(0xFF2B4450), Color(0xFF152329)),
   ];
-  final idx = title.codeUnits.fold<int>(0, (sum, c) => sum + c) % palettes.length;
+  final idx =
+      title.codeUnits.fold<int>(0, (sum, c) => sum + c) % palettes.length;
   return palettes[idx];
 }
 
@@ -129,31 +130,31 @@ class BookModel {
   }
 
   factory BookModel.fromLibraryJson(JsonMap json, {bool? isFavorite}) {
-  final title = '${json['title'] ?? 'Tanpa Judul'}';
-  final colors = _resolveCoverGradient(title);
-  int toInt(dynamic v) => int.tryParse('$v') ?? 0;
+    final title = '${json['title'] ?? 'Tanpa Judul'}';
+    final colors = _resolveCoverGradient(title);
+    int toInt(dynamic v) => int.tryParse('$v') ?? 0;
 
-  return BookModel(
-    libraryId: toInt(json['id']),
-    status: json['status']?.toString(),
-    title: title,
-    author: '${json['author'] ?? '-'}',
-    genre: '${json['genre'] ?? ''}',
-    coverTopColor: colors.$1,
-    coverBottomColor: colors.$2,
-    coverAsset: _resolveLocalCoverAsset(title),
-    coverUrl: json['cover_url']?.toString(),
-    progress: double.tryParse('${json['progress']}') ?? 0,
-    totalPages: toInt(json['total_pages']),
-    currentPage: toInt(json['current_page']),
-    rating: double.tryParse('${json['rating']}') ?? 0,
-    description: '${json['description'] ?? ''}',
-    year: int.tryParse('${json['year']}'),
-    format: json['format']?.toString(),
-    isFavorite:
-      isFavorite ?? json['is_favorite'] == true || json['is_favorite'] == 1,
-  );
-}
+    return BookModel(
+      libraryId: toInt(json['id']),
+      status: json['status']?.toString(),
+      title: title,
+      author: '${json['author'] ?? '-'}',
+      genre: '${json['genre'] ?? ''}',
+      coverTopColor: colors.$1,
+      coverBottomColor: colors.$2,
+      coverAsset: _resolveLocalCoverAsset(title),
+      coverUrl: json['cover_url']?.toString(),
+      progress: double.tryParse('${json['progress']}') ?? 0,
+      totalPages: toInt(json['total_pages']),
+      currentPage: toInt(json['current_page']),
+      rating: double.tryParse('${json['rating']}') ?? 0,
+      description: '${json['description'] ?? ''}',
+      year: int.tryParse('${json['year']}'),
+      format: json['format']?.toString(),
+      isFavorite:
+          isFavorite ?? json['is_favorite'] == true || json['is_favorite'] == 1,
+    );
+  }
 }
 
 /// Kutipan / marginalia yang disimpan pembaca.
@@ -180,13 +181,12 @@ class LibraryScreenState extends State<LibraryScreen> {
   int _tabIndex = 0;
   int _sortIndex = 0;
   List<BookModel> _books = [];
-  bool _isLoading = false;
-
   final _searchCtrl = TextEditingController();
   bool _showSearch = false;
   String _query = '';
   String _genre = 'All';
   String _year = 'All';
+  bool _isLoading = true;
 
   @override
   void initState() {
@@ -229,8 +229,8 @@ class LibraryScreenState extends State<LibraryScreen> {
     await _loadLibrary();
   }
 
-  void _openBookDetail(BookModel book) {
-    Navigator.of(context).push(
+  Future<void> _openBookDetail(BookModel book) async {
+    await Navigator.of(context).push<void>(
       MaterialPageRoute(
         builder: (_) => BookDetailScreen(
           book: book,
@@ -238,17 +238,15 @@ class LibraryScreenState extends State<LibraryScreen> {
         ),
       ),
     );
+    if (mounted) await _loadLibrary();
   }
 
   // ── Pencarian & filter ──
   bool get _isFiltering =>
       _query.trim().isNotEmpty || _genre != 'All' || _year != 'All';
 
-  List<String> _splitGenre(String genre) => genre
-      .split(',')
-      .map((g) => g.trim())
-      .where((g) => g.isNotEmpty)
-      .toList();
+  List<String> _splitGenre(String genre) =>
+      genre.split(',').map((g) => g.trim()).where((g) => g.isNotEmpty).toList();
 
   List<String> get _genreOptions {
     final set = <String>{
@@ -287,14 +285,15 @@ class LibraryScreenState extends State<LibraryScreen> {
   }
 
   int _tabOf(BookModel b) => switch (b.status) {
-        'Sedang Dibaca' => 0,
-        'Sudah Selesai' => 1,
-        _ => 2,
-      };
+    'Sedang Dibaca' => 0,
+    'Sudah Selesai' => 1,
+    _ => 2,
+  };
 
   List<BookModel> get _gridBooks {
-    final list =
-        _books.where((b) => _tabOf(b) == _tabIndex && _matches(b)).toList();
+    final list = _books
+        .where((b) => _tabOf(b) == _tabIndex && _matches(b))
+        .toList();
     if (_sortIndex == 1) list.sort((a, b) => b.rating.compareTo(a.rating));
     return list;
   }
@@ -326,9 +325,11 @@ class LibraryScreenState extends State<LibraryScreen> {
                   child: Padding(
                     padding: const EdgeInsets.all(24),
                     child: Center(
-                      child: Text(_isFiltering
-                          ? 'Buku tidak ditemukan.'
-                          : 'Belum ada buku di tab ini.'),
+                      child: Text(
+                        _isFiltering
+                            ? 'Buku tidak ditemukan.'
+                            : 'Belum ada buku di tab ini.',
+                      ),
                     ),
                   ),
                 ),
@@ -345,8 +346,8 @@ class LibraryScreenState extends State<LibraryScreen> {
                     (context, i) => _BookGridCard(
                       book: gridBooks[i],
                       onTap: () => _openBookDetail(gridBooks[i]),
-                      onToggleFavorite: () => _setFavorite(
-                          gridBooks[i], !gridBooks[i].isFavorite),
+                      onToggleFavorite: () =>
+                          _setFavorite(gridBooks[i], !gridBooks[i].isFavorite),
                     ),
                     childCount: gridBooks.length,
                   ),
@@ -413,18 +414,27 @@ class LibraryScreenState extends State<LibraryScreen> {
               hintText: 'Cari judul, penulis, atau genre',
               prefixIcon: const Icon(Icons.search_rounded),
               isDense: true,
-              border:
-                  OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
             ),
           ),
           const SizedBox(height: 12),
           Row(
             children: [
-              _buildDropdown('Genre', _genre, _genreOptions,
-                  (v) => setState(() => _genre = v)),
+              _buildDropdown(
+                'Genre',
+                _genre,
+                _genreOptions,
+                (v) => setState(() => _genre = v),
+              ),
               const SizedBox(width: 10),
-              _buildDropdown('Tahun', _year, _yearOptions,
-                  (v) => setState(() => _year = v)),
+              _buildDropdown(
+                'Tahun',
+                _year,
+                _yearOptions,
+                (v) => setState(() => _year = v),
+              ),
             ],
           ),
           if (_isFiltering)
@@ -440,8 +450,12 @@ class LibraryScreenState extends State<LibraryScreen> {
     );
   }
 
-  Widget _buildDropdown(String label, String value, List<String> options,
-      ValueChanged<String> onChanged) {
+  Widget _buildDropdown(
+    String label,
+    String value,
+    List<String> options,
+    ValueChanged<String> onChanged,
+  ) {
     return Expanded(
       child: InputDecorator(
         decoration: InputDecoration(

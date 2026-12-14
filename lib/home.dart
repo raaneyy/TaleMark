@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'scan_book_page.dart';
 import 'timer_screen.dart';
@@ -7,7 +7,6 @@ import 'library_screen.dart';
 import 'feed.dart';
 import 'widgets/statistik.dart';
 import 'widgets/talemark_header.dart';
-import 'widgets/add_quote_dialog.dart';
 import 'account_screen.dart';
 import 'widgets/recommendation_section.dart';
 import 'services/book_service.dart';
@@ -606,7 +605,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _onAddQuote() {
     _closeMenu();
-    showAddQuoteDialog(context);
   }
 
   Widget _menuItem(IconData icon, String label, VoidCallback onTap) {
@@ -747,6 +745,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ),
           // Tab 1–4
+          // Tab 1–4: halaman lain (bottom nav bawaannya dimatikan)
           LibraryScreen(key: _libraryKey, showBottomNav: false),
           const FeedPage(),
           const StatsScreen(showBottomNav: false),
@@ -1349,7 +1348,7 @@ class _CoverImage extends StatelessWidget {
       width: width,
       height: height,
       fit: BoxFit.cover,
-      errorBuilder: (_, __, ___) =>
+      errorBuilder: (_, _, _) =>
           _CoverPlaceholder(width: width, height: height),
     );
   }

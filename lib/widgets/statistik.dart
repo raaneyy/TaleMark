@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+
 import '../services/auth_services.dart';
 import 'talemark_header.dart';
 
@@ -46,11 +47,7 @@ class _FavBook {
   final String author;
   final String? coverUrl;
 
-  const _FavBook({
-    required this.title,
-    required this.author,
-    this.coverUrl,
-  });
+  const _FavBook({required this.title, required this.author, this.coverUrl});
 
   factory _FavBook.fromJson(Map<String, dynamic> json) {
     final rawCover = json['cover_url']?.toString().trim();
@@ -250,11 +247,11 @@ class ReadingStats {
       yearlyTotalPagesRead: (yearly['total_pages_read'] as num?)?.toInt(),
       yearlyAveragePagesPerDay: yearly['average_pages_per_day'] as num?,
       yearlyBookReviews: (yearly['book_reviews'] as num?)?.toInt(),
-      allTimeCompletedBooks:
-          (allTime['total_completed_books'] as num?)?.toInt(),
+      allTimeCompletedBooks: (allTime['total_completed_books'] as num?)
+          ?.toInt(),
       allTimeTotalPagesRead: (allTime['total_pages_read'] as num?)?.toInt(),
-      allTimeCurrentlyReadingBooks:
-          (allTime['currently_reading_books'] as num?)?.toInt(),
+      allTimeCurrentlyReadingBooks: (allTime['currently_reading_books'] as num?)
+          ?.toInt(),
       allTimeBookReviews: (allTime['book_reviews'] as num?)?.toInt(),
       genrePreferences: parsedGenres,
     );
@@ -711,8 +708,8 @@ class _SummaryGrid extends StatelessWidget {
     final completedText = '${completedBooks ?? 0} Buku';
     final progressValue =
         (completedBooks != null && targetBooks != null && targetBooks > 0)
-            ? (completedBooks / targetBooks).clamp(0.0, 1.0)
-            : 0.0;
+        ? (completedBooks / targetBooks).clamp(0.0, 1.0)
+        : 0.0;
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,

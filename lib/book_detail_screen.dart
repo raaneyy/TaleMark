@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import 'library_screen.dart';
@@ -16,7 +16,12 @@ const _kInset = Color(0xFFF4F4F2);
 const _kSerif = 'Newsreader';
 const _kSans = 'Inter';
 
-const _kStatusLabels = ['Want to Read', 'Reading', 'Finished'];
+const _kStatusLabels = ['Want to Read', 'Currently Reading', 'Read'];
+const _kStoredStatuses = [
+  'Akan Dibaca (TBR)',
+  'Sedang Dibaca',
+  'Sudah Selesai',
+];
 
 /// Hanya untuk preview layar ini secara terpisah.
 /// Aplikasi sebenarnya tetap dijalankan dari main.dart.
@@ -88,6 +93,8 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
   late final List<BookQuote> _quotes;
   bool _expanded = false;
   int _myScore = 0;
+  bool _isUpdatingStatus = false;
+  bool _isSavingProgress = false;
 
   late bool _isFavorite;
   bool _isTogglingFavorite = false;
@@ -96,14 +103,19 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
   bool _isSavingReview = false;
   int? _myReviewId; // id ulasan milikku (null = belum pernah mengulas)
   List<Map<String, dynamic>> _reviews = [];
-  
+
   BookModel get book => widget.book;
 
   @override
   void initState() {
     super.initState();
     final p = book.progress;
-    _status = p >= 1.0 ? 2 : (p > 0 ? 1 : 0);
+    _status = switch (book.status?.trim().toLowerCase()) {
+      'currently reading' || 'reading' || 'sedang dibaca' => 1,
+      'read' || 'finished' || 'sudah selesai' => 2,
+      'want to read' || 'akan dibaca (tbr)' => 0,
+      _ => p >= 1.0 ? 2 : (p > 0 ? 1 : 0),
+    };
     _currentPage = book.currentPage.clamp(0, book.totalPages).toInt();
     _pageCtrl = TextEditingController(text: '$_currentPage');
     _quotes = List<BookQuote>.of(book.quotes);
@@ -225,19 +237,78 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
   }
 
   // ── Aksi ──
-  void _saveProgress() {
+  Future<void> _updateStatus(int status) async {
+    if (_isUpdatingStatus || status == _status) return;
+
+    if (book.libraryId == null) {
+      setState(() => _status = status);
+      _snack('Status diperbarui dalam mode pratinjau.');
+      return;
+    }
+
+    setState(() => _isUpdatingStatus = true);
+    final result = await BookService.updateLibraryReadingState(
+      id: book.libraryId!,
+      status: _kStoredStatuses[status],
+    );
+    if (!mounted) return;
+
+    setState(() {
+      _isUpdatingStatus = false;
+      if (result['success'] == true) _status = status;
+    });
+    _snack(
+      result['message']?.toString() ??
+          (result['success'] == true
+              ? 'Status buku diperbarui.'
+              : 'Gagal memperbarui status buku.'),
+    );
+  }
+
+  Future<void> _saveProgress() async {
+    if (_isSavingProgress) return;
     final v = int.tryParse(_pageCtrl.text.trim());
     if (v == null) {
       _snack('Masukkan nomor halaman yang valid');
       return;
     }
-    final page = v.clamp(0, book.totalPages).toInt();
+
+    if (v < 0 || v > book.totalPages) {
+      _snack('Masukkan halaman antara 0 dan ${book.totalPages}.');
+      return;
+    }
+
+    if (book.libraryId == null) {
+      setState(() {
+        _currentPage = v;
+        _pageCtrl.text = '$v';
+      });
+      FocusScope.of(context).unfocus();
+      _snack('Progres diperbarui dalam mode pratinjau.');
+      return;
+    }
+
+    setState(() => _isSavingProgress = true);
+    final result = await BookService.updateLibraryReadingState(
+      id: book.libraryId!,
+      currentPage: v,
+    );
+    if (!mounted) return;
+
     setState(() {
-      _currentPage = page;
-      _pageCtrl.text = '$page';
+      _isSavingProgress = false;
+      if (result['success'] == true) {
+        _currentPage = v;
+        _pageCtrl.text = '$v';
+      }
     });
-    FocusScope.of(context).unfocus();
-    _snack('Progres tersimpan: halaman $page dari ${book.totalPages}');
+    if (result['success'] == true) FocusScope.of(context).unfocus();
+    _snack(
+      result['message']?.toString() ??
+          (result['success'] == true
+              ? 'Progres tersimpan: halaman $v dari ${book.totalPages}.'
+              : 'Gagal menyimpan progres membaca.'),
+    );
   }
 
   Future<void> _addQuote() async {
@@ -562,7 +633,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
             Expanded(
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
-                onTap: () => setState(() => _status = i),
+                onTap: _isUpdatingStatus ? null : () => _updateStatus(i),
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 180),
                   padding: const EdgeInsets.symmetric(vertical: 11),
@@ -574,7 +645,17 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      if (_status == i && i == 1) ...[
+                      if (_isUpdatingStatus && _status == i) ...[
+                        const SizedBox(
+                          width: 12,
+                          height: 12,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 1.5,
+                            color: Colors.white,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                      ] else if (_status == i && i == 1) ...[
                         Container(
                           width: 6,
                           height: 6,
@@ -720,8 +801,17 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
             width: double.infinity,
             height: 46,
             child: ElevatedButton.icon(
-              onPressed: _saveProgress,
-              icon: const Icon(Icons.bookmark_added_outlined, size: 18),
+              onPressed: _isSavingProgress ? null : _saveProgress,
+              icon: _isSavingProgress
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Icon(Icons.bookmark_added_outlined, size: 18),
               label: const Text(
                 'Save reading progress',
                 textAlign: TextAlign.center,
@@ -876,7 +966,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
               ],
             ),
           ),
-          
+
           // ===== TAMBAHAN F015 =====
           const SizedBox(height: 12),
           TextField(

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:tale_mark/home.dart';
 import 'register_screen.dart';
 import 'app_theme.dart';
