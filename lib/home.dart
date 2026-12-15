@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'app_theme.dart';
+import 'l10n/app_strings.dart';
 import 'scan_book_page.dart';
 import 'timer_screen.dart';
 import 'tambah_buku_screen.dart';
@@ -15,11 +17,12 @@ void main() => runApp(const TaleMarkApp());
 
 // ───────────────────────── Theme & Constants ─────────────────────────
 
-const kBg = Color(0xFFF7F7F8);
-const kCard = Colors.white;
-const kInk = Color(0xFF111111);
-const kMuted = Color(0xFF6B6B70);
-const kChip = Color(0xFFEDEDF0);
+AppPalette get _p => AppSettings.instance.palette;
+Color get kBg => _p.bg;
+Color get kCard => _p.card;
+Color get kInk => _p.ink;
+Color get kMuted => _p.muted;
+Color get kChip => _p.chip;
 const kSerif = 'Newsreader';
 
 class TaleMarkApp extends StatelessWidget {
@@ -27,28 +30,14 @@ class TaleMarkApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'TaleMark',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        useMaterial3: true,
-        scaffoldBackgroundColor: kBg,
-        colorScheme: ColorScheme.fromSeed(seedColor: kInk),
-        navigationBarTheme: NavigationBarThemeData(
-          backgroundColor: kBg,
-          indicatorColor: Colors.transparent,
-          labelTextStyle: WidgetStateProperty.resolveWith(
-            (s) => TextStyle(
-              fontSize: 11,
-              fontWeight: s.contains(WidgetState.selected)
-                  ? FontWeight.w700
-                  : FontWeight.w500,
-              color: s.contains(WidgetState.selected) ? kInk : kMuted,
-            ),
-          ),
-        ),
+    return AnimatedBuilder(
+      animation: AppSettings.instance,
+      builder: (_, _) => MaterialApp(
+        title: 'TaleMark',
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.current,
+        home: const HomeScreen(),
       ),
-      home: const HomeScreen(),
     );
   }
 }
@@ -535,7 +524,12 @@ class _HomeScreenState extends State<HomeScreen> {
     if (result != null && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Buku "${result.title}" berhasil dipindai & disimpan!'),
+          content: Text(
+            AppStrings.t(
+              'Buku "${result.title}" berhasil dipindai & disimpan!',
+              'Book "${result.title}" scanned & saved!',
+            ),
+          ),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -616,12 +610,12 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, color: Colors.white, size: 20),
+            Icon(icon, color: _p.onPrimary, size: 20),
             const SizedBox(width: 10),
             Text(
               label,
-              style: const TextStyle(
-                color: Colors.white,
+              style: TextStyle(
+                color: _p.onPrimary,
                 fontSize: 14,
                 fontWeight: FontWeight.w500,
               ),
@@ -644,7 +638,7 @@ class _HomeScreenState extends State<HomeScreen> {
           opacity: _menuOpen ? 1 : 0,
           duration: const Duration(milliseconds: 160),
           child: Material(
-            color: kInk,
+            color: _p.surfaceStrong,
             elevation: 6,
             borderRadius: BorderRadius.circular(16),
             child: Padding(
@@ -653,8 +647,16 @@ class _HomeScreenState extends State<HomeScreen> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _menuItem(Icons.book, 'Add Book', _onAddBook),
-                  _menuItem(Icons.schedule, 'Set Timer', _onSetTimer),
+                  _menuItem(
+                    Icons.book,
+                    AppStrings.t('Tambah Buku', 'Add Book'),
+                    _onAddBook,
+                  ),
+                  _menuItem(
+                    Icons.schedule,
+                    AppStrings.t('Atur Timer', 'Set Timer'),
+                    _onSetTimer,
+                  ),
                 ],
               ),
             ),
@@ -666,9 +668,14 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+<<<<<<< HEAD
     final displayCatalog = _apiBooks.isNotEmpty ? _apiBooks : trending;
   
+=======
+    AppSettings.of(context);
+>>>>>>> front-end_calvin
     return Scaffold(
+      backgroundColor: kBg,
       body: IndexedStack(
         index: _tab,
         children: [
@@ -677,6 +684,7 @@ class _HomeScreenState extends State<HomeScreen> {
             children: [
               SafeArea(
                 bottom: false,
+<<<<<<< HEAD
                 child: RefreshIndicator(
                   onRefresh: () async {
                     await _loadFilterOptions();
@@ -694,6 +702,38 @@ class _HomeScreenState extends State<HomeScreen> {
                           setState(() => _searchQuery = query);
                           _fetchBooks(search: query);
                         },
+=======
+                child: ListView(
+                  padding: const EdgeInsets.only(bottom: 90),
+                  children: [
+                    const TaleMarkHeader(),
+                    _SearchBar(onScan: _openScanner),
+                    const SizedBox(height: 10),
+                    _buildChips(),
+                    const SizedBox(height: 14),
+                    _ScanCard(onTap: _openScanner),
+                    const SizedBox(height: 20),
+                    _SectionTitle(
+                      eyebrow: AppStrings.t('EDISI PILIHAN', 'SELECTED EDITION'),
+                      title: AppStrings.t('Rekomendasi', 'Recommendation'),
+                    ),
+                    const SizedBox(height: 10),
+                    const _FeaturedCard(),
+                    const SizedBox(height: 22),
+                    const SizedBox(height: 10),
+                    _buildAffinityList(),
+                    const SizedBox(height: 22),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: Text(
+                        AppStrings.t('Sedang Tren', 'Trending Now'),
+                        style: TextStyle(
+                          fontFamily: kSerif,
+                          fontSize: 20,
+                          fontWeight: FontWeight.w600,
+                          color: kInk,
+                        ),
+>>>>>>> front-end_calvin
                       ),
                       const SizedBox(height: 10),
                       _buildChips(),
@@ -758,8 +798,8 @@ class _HomeScreenState extends State<HomeScreen> {
               height: 50,
               child: FloatingActionButton(
                 onPressed: _toggleMenu,
-                backgroundColor: kInk,
-                foregroundColor: Colors.white,
+                backgroundColor: _p.surfaceStrong,
+                foregroundColor: _p.onPrimary,
                 elevation: 3,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
@@ -771,6 +811,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
             )
+<<<<<<< HEAD
           : null,
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
@@ -791,28 +832,67 @@ class _HomeScreenState extends State<HomeScreen> {
             icon: Icon(Icons.home_outlined, size: 22),
             selectedIcon: Icon(Icons.home, size: 22),
             label: 'Home',
+=======
+          : null, // tombol + hanya muncul di tab Home
+      bottomNavigationBar: NavigationBarTheme(
+        data: NavigationBarThemeData(
+          backgroundColor: kBg,
+          indicatorColor: _p.navIndicator,
+          iconTheme: WidgetStateProperty.resolveWith(
+            (s) => IconThemeData(
+              color: s.contains(WidgetState.selected) ? kInk : kMuted,
+            ),
+>>>>>>> front-end_calvin
           ),
-          NavigationDestination(
-            icon: Icon(Icons.menu_book_outlined, size: 22),
-            selectedIcon: Icon(Icons.menu_book, size: 22),
-            label: 'Library',
+          labelTextStyle: WidgetStateProperty.resolveWith(
+            (s) => TextStyle(
+              fontSize: 11,
+              fontWeight: s.contains(WidgetState.selected)
+                  ? FontWeight.w700
+                  : FontWeight.w500,
+              color: s.contains(WidgetState.selected) ? kInk : kMuted,
+            ),
           ),
-          NavigationDestination(
-            icon: Icon(Icons.explore_outlined, size: 22),
-            selectedIcon: Icon(Icons.explore, size: 22),
-            label: 'Feed',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.bar_chart_outlined, size: 22),
-            selectedIcon: Icon(Icons.bar_chart, size: 22),
-            label: 'Stats',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.account_circle_outlined, size: 22),
-            selectedIcon: Icon(Icons.account_circle, size: 22),
-            label: 'Account',
-          ),
-        ],
+        ),
+        child: NavigationBar(
+          selectedIndex: _tab,
+          height: 62,
+          onDestinationSelected: (i) {
+            setState(() {
+              _tab = i;
+              _menuOpen = false; // tutup menu + kalau masih terbuka
+            });
+          },
+          backgroundColor: kBg,
+          indicatorColor: _p.navIndicator,
+          destinations: [
+            NavigationDestination(
+              icon: const Icon(Icons.home_outlined, size: 22),
+              selectedIcon: const Icon(Icons.home, size: 22),
+              label: AppStrings.navHome,
+            ),
+            NavigationDestination(
+              icon: const Icon(Icons.menu_book_outlined, size: 22),
+              selectedIcon: const Icon(Icons.menu_book, size: 22),
+              label: AppStrings.navLibrary,
+            ),
+            NavigationDestination(
+              icon: const Icon(Icons.explore_outlined, size: 22),
+              selectedIcon: const Icon(Icons.explore, size: 22),
+              label: AppStrings.navFeed,
+            ),
+            NavigationDestination(
+              icon: const Icon(Icons.bar_chart_outlined, size: 22),
+              selectedIcon: const Icon(Icons.bar_chart, size: 22),
+              label: AppStrings.navStats,
+            ),
+            NavigationDestination(
+              icon: const Icon(Icons.account_circle_outlined, size: 22),
+              selectedIcon: const Icon(Icons.account_circle, size: 22),
+              label: AppStrings.navAccount,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -990,6 +1070,7 @@ class _HomeScreenState extends State<HomeScreen> {
             Padding(
               padding: const EdgeInsets.only(right: 6),
               child: ChoiceChip(
+<<<<<<< HEAD
                 label: Text(genre),
                 selected: genre == 'All'
                     ? !_hasActiveFilter
@@ -1002,8 +1083,13 @@ class _HomeScreenState extends State<HomeScreen> {
                     _fetchBooks();
                   }
                 },
+=======
+                label: Text(AppStrings.translateGenre(_chips[i])),
+                selected: _chip == i,
+                onSelected: (_) => setState(() => _chip = i),
+>>>>>>> front-end_calvin
                 showCheckmark: false,
-                selectedColor: kInk,
+                selectedColor: _p.surfaceStrong,
                 backgroundColor: kChip,
                 side: BorderSide.none,
                 shape: const StadiumBorder(),
@@ -1013,19 +1099,30 @@ class _HomeScreenState extends State<HomeScreen> {
                 labelStyle: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
+<<<<<<< HEAD
                   color: (genre == 'All'
                           ? !_hasActiveFilter
                           : _selectedGenre == genre)
                       ? Colors.white
                       : kInk,
+=======
+                  color: _chip == i ? _p.onPrimary : kInk,
+>>>>>>> front-end_calvin
                 ),
               ),
             ),
           ActionChip(
+<<<<<<< HEAD
             avatar: Icon(
               Icons.tune,
               size: 14,
               color: hasExtraFilter ? Colors.white : kMuted,
+=======
+            avatar: Icon(Icons.tune, size: 14, color: kMuted),
+            label: Text(
+              AppStrings.t('Lainnya', 'More'),
+              style: TextStyle(color: kMuted, fontSize: 12),
+>>>>>>> front-end_calvin
             ),
             label: Text(
               _activeAdvancedFilterCount > 0
@@ -1079,6 +1176,7 @@ class _SearchBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppSettings.of(context);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Container(
@@ -1086,27 +1184,39 @@ class _SearchBar extends StatelessWidget {
         decoration: BoxDecoration(
           color: kCard,
           borderRadius: BorderRadius.circular(10),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x0A000000),
-              blurRadius: 6,
-              offset: Offset(0, 2),
-            ),
-          ],
+          border: _p.isDark ? Border.all(color: _p.border, width: 0.8) : null,
+          boxShadow: _p.isDark
+              ? null
+              : const [
+                  BoxShadow(
+                    color: Color(0x0A000000),
+                    blurRadius: 6,
+                    offset: Offset(0, 2),
+                  ),
+                ],
         ),
         child: Row(
           children: [
             const SizedBox(width: 10),
-            const Icon(Icons.search, color: kMuted, size: 20),
+            Icon(Icons.search, color: kMuted, size: 20),
             const SizedBox(width: 8),
             Expanded(
               child: TextField(
+<<<<<<< HEAD
                 controller: controller,
                 style: const TextStyle(fontSize: 13),
                 textInputAction: TextInputAction.search,
                 onSubmitted: onSubmitted,
                 decoration: const InputDecoration(
                   hintText: 'Search books, authors, ISBN, genres…',
+=======
+                style: TextStyle(fontSize: 13, color: kInk),
+                decoration: InputDecoration(
+                  hintText: AppStrings.t(
+                    'Cari buku, penulis, ISBN, genre…',
+                    'Search books, authors, ISBN, genres…',
+                  ),
+>>>>>>> front-end_calvin
                   hintStyle: TextStyle(color: kMuted, fontSize: 13),
                   filled: false,
                   border: InputBorder.none,
@@ -1120,22 +1230,22 @@ class _SearchBar extends StatelessWidget {
             Container(
               width: 44,
               height: 44,
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 color: kChip,
-                borderRadius: BorderRadius.horizontal(
+                borderRadius: const BorderRadius.horizontal(
                   right: Radius.circular(10),
                 ),
               ),
               child: IconButton(
                 padding: EdgeInsets.zero,
-                tooltip: 'Scan Barcode',
+                tooltip: AppStrings.t('Pindai Barcode', 'Scan Barcode'),
                 onPressed:
                     onScan ??
                     () => Navigator.push(
                       context,
                       MaterialPageRoute(builder: (_) => const ScanBookPage()),
                     ),
-                icon: const Icon(Icons.qr_code_scanner, size: 20),
+                icon: Icon(Icons.qr_code_scanner, size: 20, color: kInk),
               ),
             ),
           ],
@@ -1153,6 +1263,7 @@ class _ScanCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppSettings.of(context);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Material(
@@ -1183,29 +1294,40 @@ class _ScanCard extends StatelessWidget {
                             color: kInk,
                           ),
                           const SizedBox(width: 6),
-                          const Text(
-                            'INSTANT SHELF SCAN',
+                          Text(
+                            AppStrings.t(
+                              'PINDAI RAK INSTAN',
+                              'INSTANT SHELF SCAN',
+                            ),
                             style: TextStyle(
                               fontWeight: FontWeight.w700,
                               letterSpacing: 0.8,
                               fontSize: 11,
+                              color: kInk,
                             ),
                           ),
                         ],
                       ),
                       const SizedBox(height: 6),
-                      const Text(
-                        'Scan any book spine or barcode to log in seconds.',
+                      Text(
+                        AppStrings.t(
+                          'Pindai punggung buku atau barcode dalam hitungan detik.',
+                          'Scan any book spine or barcode to log in seconds.',
+                        ),
                         style: TextStyle(
                           fontFamily: kSerif,
                           fontSize: 15,
                           fontWeight: FontWeight.w600,
                           height: 1.25,
+                          color: kInk,
                         ),
                       ),
                       const SizedBox(height: 4),
-                      const Text(
-                        'Autofills publication date, page count, and editions.',
+                      Text(
+                        AppStrings.t(
+                          'Otomatis mengisi tanggal terbit, jumlah halaman, dan edisi.',
+                          'Autofills publication date, page count, and editions.',
+                        ),
                         style: TextStyle(color: kMuted, fontSize: 12),
                       ),
                     ],
@@ -1215,11 +1337,11 @@ class _ScanCard extends StatelessWidget {
                 Container(
                   width: 40,
                   height: 40,
-                  decoration: const BoxDecoration(
+                  decoration: BoxDecoration(
                     color: kChip,
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.qr_code_scanner,
                     size: 20,
                     color: kInk,
@@ -1244,6 +1366,7 @@ class _SectionTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppSettings.of(context);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Column(
@@ -1251,7 +1374,7 @@ class _SectionTitle extends StatelessWidget {
         children: [
           Text(
             eyebrow,
-            style: const TextStyle(
+            style: TextStyle(
               color: kMuted,
               letterSpacing: 1.0,
               fontSize: 11,
@@ -1265,6 +1388,7 @@ class _SectionTitle extends StatelessWidget {
               fontFamily: kSerif,
               fontSize: small ? 18 : 22,
               fontWeight: FontWeight.w600,
+              color: kInk,
             ),
           ),
         ],
@@ -1285,11 +1409,15 @@ class _Stars extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         for (int i = 1; i <= 5; i++)
-          Icon(i <= rating.round() ? Icons.star : Icons.star_border, size: 15),
+          Icon(
+            i <= rating.round() ? Icons.star : Icons.star_border,
+            size: 15,
+            color: kInk,
+          ),
         const SizedBox(width: 4),
         Text(
           rating.toString(),
-          style: const TextStyle(color: kMuted, fontSize: 13),
+          style: TextStyle(color: kMuted, fontSize: 13),
         ),
       ],
     );
@@ -1302,11 +1430,16 @@ class _CoverPlaceholder extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppSettings.of(context);
     return Container(
       width: width,
       height: height,
       decoration: BoxDecoration(
+<<<<<<< HEAD
         color: kChip,
+=======
+        color: kCard,
+>>>>>>> front-end_calvin
         borderRadius: BorderRadius.circular(6),
         boxShadow: const [
           BoxShadow(
@@ -1371,6 +1504,7 @@ class _FeaturedCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppSettings.of(context);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Container(
@@ -1378,6 +1512,7 @@ class _FeaturedCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: kCard,
           borderRadius: BorderRadius.circular(12),
+          border: _p.isDark ? Border.all(color: _p.border, width: 0.8) : null,
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1415,8 +1550,11 @@ class _FeaturedCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'FIKSI ILMIAH, DISTOPIA, ROMANCE',
+                  Text(
+                    AppStrings.t(
+                      'FIKSI ILMIAH, DISTOPIA, ROMANSA',
+                      'SCI-FI, DYSTOPIA, ROMANCE',
+                    ),
                     style: TextStyle(
                       color: kMuted,
                       fontSize: 10,
@@ -1425,23 +1563,27 @@ class _FeaturedCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 3),
-                  const Text(
+                  Text(
                     'Hujan',
                     style: TextStyle(
                       fontFamily: kSerif,
                       fontSize: 18,
                       fontWeight: FontWeight.w600,
+                      color: kInk,
                     ),
                   ),
-                  const Text(
+                  Text(
                     'Tere Liye · 2016',
                     style: TextStyle(color: kMuted, fontSize: 12),
                   ),
                   const SizedBox(height: 4),
                   const _Stars(4.4),
                   const SizedBox(height: 6),
-                  const Text(
-                    'Novel Hujan mengisahkan Lail yang berjuang mengatasi trauma masa lalu dan kerinduan.',
+                  Text(
+                    AppStrings.t(
+                      'Novel Hujan mengisahkan Lail yang berjuang mengatasi trauma masa lalu dan kerinduan.',
+                      'The novel Hujan follows Lail as she overcomes past trauma and deep longing.',
+                    ),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -1463,15 +1605,16 @@ class _FeaturedCard extends StatelessWidget {
                               Icons.bookmark_add_outlined,
                               size: 16,
                             ),
-                            label: const Text(
-                              '+Library',
-                              style: TextStyle(
+                            label: Text(
+                              AppStrings.t('+Pustaka', '+Library'),
+                              style: const TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
                             style: FilledButton.styleFrom(
-                              backgroundColor: kInk,
+                              backgroundColor: _p.surfaceStrong,
+                              foregroundColor: _p.onPrimary,
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 8,
                               ),
@@ -1487,16 +1630,20 @@ class _FeaturedCard extends StatelessWidget {
                       Container(
                         height: 36,
                         width: 38,
-                        decoration: const BoxDecoration(
+                        decoration: BoxDecoration(
                           color: kChip,
-                          borderRadius: BorderRadius.horizontal(
+                          borderRadius: const BorderRadius.horizontal(
                             right: Radius.circular(8),
                           ),
                         ),
                         child: IconButton(
                           padding: EdgeInsets.zero,
                           onPressed: () {},
-                          icon: const Icon(Icons.visibility_outlined, size: 18),
+                          icon: Icon(
+                            Icons.visibility_outlined,
+                            size: 18,
+                            color: kInk,
+                          ),
                         ),
                       ),
                     ],
@@ -1519,6 +1666,7 @@ class _AffinityCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppSettings.of(context);
     return SizedBox(
       width: 140,
       child: Column(
@@ -1542,15 +1690,15 @@ class _AffinityCard extends StatelessWidget {
                     right: 6,
                     top: 6,
                     child: Material(
-                      color: Colors.white,
+                      color: kCard,
                       shape: const CircleBorder(),
                       elevation: 1.5,
                       child: InkWell(
                         customBorder: const CircleBorder(),
                         onTap: () {},
-                        child: const Padding(
-                          padding: EdgeInsets.all(5),
-                          child: Icon(Icons.add, size: 16),
+                        child: Padding(
+                          padding: const EdgeInsets.all(5),
+                          child: Icon(Icons.add, size: 16, color: kInk),
                         ),
                       ),
                     ),
@@ -1564,13 +1712,16 @@ class _AffinityCard extends StatelessWidget {
                         vertical: 3,
                       ),
                       decoration: BoxDecoration(
-                        color: kInk,
+                        color: _p.surfaceStrong,
                         borderRadius: BorderRadius.circular(4),
                       ),
                       child: Text(
-                        '${book.match}% match',
-                        style: const TextStyle(
-                          color: Colors.white,
+                        AppStrings.t(
+                          '${book.match}% cocok',
+                          '${book.match}% match',
+                        ),
+                        style: TextStyle(
+                          color: _p.onPrimary,
                           fontWeight: FontWeight.w600,
                           fontSize: 10,
                         ),
@@ -1586,28 +1737,32 @@ class _AffinityCard extends StatelessWidget {
             book.title,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: kSerif,
               fontSize: 14,
               fontWeight: FontWeight.w600,
+              color: kInk,
             ),
           ),
           Text(
             book.author,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: kMuted, fontSize: 11),
+            style: TextStyle(color: kMuted, fontSize: 11),
           ),
           const SizedBox(height: 3),
           Row(
             children: [
-              const Icon(Icons.star_border, size: 14),
+              Icon(Icons.star_border, size: 14, color: kInk),
               const SizedBox(width: 3),
-              Text('${book.rating}', style: const TextStyle(fontSize: 12)),
+              Text(
+                '${book.rating}',
+                style: TextStyle(fontSize: 12, color: kInk),
+              ),
               const Spacer(),
               Text(
-                '${book.pages}p',
-                style: const TextStyle(color: kMuted, fontSize: 11),
+                AppStrings.t('${book.pages} hal', '${book.pages}p'),
+                style: TextStyle(color: kMuted, fontSize: 11),
               ),
             ],
           ),
@@ -1626,10 +1781,14 @@ class _TrendingTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+<<<<<<< HEAD
     final detail = book.pages != null && book.pages! > 0
         ? '${book.pages} pages'
         : book.year ?? '-';
 
+=======
+    AppSettings.of(context);
+>>>>>>> front-end_calvin
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
       child: Container(
@@ -1637,6 +1796,7 @@ class _TrendingTile extends StatelessWidget {
         decoration: BoxDecoration(
           color: kCard,
           borderRadius: BorderRadius.circular(12),
+          border: _p.isDark ? Border.all(color: _p.border, width: 0.8) : null,
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1658,9 +1818,13 @@ class _TrendingTile extends StatelessWidget {
                       children: [
                         Expanded(
                           child: Text(
+<<<<<<< HEAD
                             book.genre.toUpperCase(),
+=======
+                            _translateGenreUpper(book.genre),
+>>>>>>> front-end_calvin
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                               color: kMuted,
                               fontSize: 10,
                               letterSpacing: 0.8,
@@ -1668,11 +1832,11 @@ class _TrendingTile extends StatelessWidget {
                             ),
                           ),
                         ),
-                        const Icon(Icons.star_border, size: 14),
+                        Icon(Icons.star_border, size: 14, color: kInk),
                         const SizedBox(width: 2),
                         Text(
                           '${book.rating}',
-                          style: const TextStyle(fontSize: 11),
+                          style: TextStyle(fontSize: 11, color: kInk),
                         ),
                       ],
                     ),
@@ -1681,29 +1845,37 @@ class _TrendingTile extends StatelessWidget {
                       book.title,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontFamily: kSerif,
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
                         height: 1.15,
+                        color: kInk,
                       ),
                     ),
                     const SizedBox(height: 2),
                     Text(
+<<<<<<< HEAD
                       '${book.author} · $detail',
+=======
+                      AppStrings.t(
+                        '${book.author} · ${book.pages} hal',
+                        '${book.author} · ${book.pages} pages',
+                      ),
+>>>>>>> front-end_calvin
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: kMuted, fontSize: 11),
+                      style: TextStyle(color: kMuted, fontSize: 11),
                     ),
                     const Spacer(),
                     Row(
                       children: [
                         Expanded(
                           child: Text(
-                            book.friends ?? book.note ?? '',
+                            _translateTrendNote(book.friends ?? book.note ?? ''),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                               color: kMuted,
                               fontWeight: FontWeight.w600,
                               fontSize: 10,
@@ -1718,9 +1890,9 @@ class _TrendingTile extends StatelessWidget {
                               Icons.bookmark_add_outlined,
                               size: 14,
                             ),
-                            label: const Text(
-                              'Add',
-                              style: TextStyle(fontSize: 11),
+                            label: Text(
+                              AppStrings.t('Tambah', 'Add'),
+                              style: const TextStyle(fontSize: 11),
                             ),
                             style: FilledButton.styleFrom(
                               backgroundColor: kChip,
@@ -1745,5 +1917,25 @@ class _TrendingTile extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  static String _translateGenreUpper(String g) {
+    switch (g.toUpperCase()) {
+      case 'HISTORICAL FICTION':
+        return AppStrings.t('FIKSI SEJARAH', 'HISTORICAL FICTION');
+      case 'SCIENCE':
+        return AppStrings.t('SAINS', 'SCIENCE');
+      case 'HISTORY':
+        return AppStrings.t('SEJARAH', 'HISTORY');
+      default:
+        return AppStrings.translateGenre(g).toUpperCase();
+    }
+  }
+
+  static String _translateTrendNote(String note) {
+    if (note == 'Trending this week') {
+      return AppStrings.t('Sedang tren minggu ini', 'Trending this week');
+    }
+    return note;
   }
 }

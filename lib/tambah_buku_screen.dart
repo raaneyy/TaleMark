@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import 'package:tale_mark/services/auth_services.dart';
 
 import 'app_theme.dart';
+import 'l10n/app_strings.dart';
 import 'scan_book_page.dart';
 import 'services/book_service.dart';
 import 'widgets/auth_widgets.dart';
@@ -130,7 +131,9 @@ class _TambahBukuScreenState extends State<TambahBukuScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final p = AppTheme.of(context);
     return Scaffold(
+      backgroundColor: p.bg,
       appBar: AppBar(), // tombol kembali (←) muncul otomatis
       body: SafeArea(
         child: SingleChildScrollView(
@@ -186,16 +189,16 @@ class _TambahBukuScreenState extends State<TambahBukuScreen> {
         color: AppTheme.fieldColor,
         borderRadius: BorderRadius.circular(8),
       ),
-      child: const Row(
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.menu_book_outlined, size: 20),
-          SizedBox(width: 12),
+          const Icon(Icons.menu_book_outlined, size: 20),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
+                const Text(
                   'TAMBAHKAN BUKU MANUAL',
                   style: TextStyle(
                     fontSize: 11,
@@ -203,7 +206,7 @@ class _TambahBukuScreenState extends State<TambahBukuScreen> {
                     fontWeight: FontWeight.w500,
                   ),
                 ),
-                SizedBox(height: 4),
+                const SizedBox(height: 4),
                 Text(
                   'Buku fisik tidak terdaftar di database? Lengkapi detail karya secara manual agar dapat dimasukkan ke perpustakaan.',
                   style: TextStyle(
@@ -264,7 +267,7 @@ class _TambahBukuScreenState extends State<TambahBukuScreen> {
               : EdgeInsets.zero,
           clipBehavior: Clip.antiAlias, // foto terpotong otomatis, ngikutin bentuk yang membulat
           decoration: BoxDecoration(
-            color: const Color(0xFFEDEDEB),
+            color: AppTheme.palette.inset,
             borderRadius: BorderRadius.circular(8),
           ),
           child: fotoSampul != null
@@ -274,13 +277,13 @@ class _TambahBukuScreenState extends State<TambahBukuScreen> {
               : Column(
                   children: [
                     const SizedBox(height: 16),
-                    const Icon(
+                    Icon(
                       Icons.photo_camera_outlined,
                       size: 32,
                       color: AppTheme.muted,
                     ),
                     const SizedBox(height: 4),
-                    const Text(
+                    Text(
                       'PRATINJAU SAMPUL',
                       style: TextStyle(
                         fontSize: 10,
@@ -299,7 +302,7 @@ class _TambahBukuScreenState extends State<TambahBukuScreen> {
                     const SizedBox(height: 4),
                     Text(
                       penulis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
                         fontStyle: FontStyle.italic,
                         color: AppTheme.muted,
@@ -352,13 +355,14 @@ class _TambahBukuScreenState extends State<TambahBukuScreen> {
 
   // Tombol abu-abu berbentuk kapsul, dipakai dua kali, pas: Foto Sampul & Unggah Foto
   Widget _tombolAbu(IconData icon, String label, VoidCallback onPressed) {
+    final p = AppTheme.palette;
     return TextButton.icon(
       onPressed: onPressed,
       icon: Icon(icon, size: 18),
       label: Text(label),
       style: TextButton.styleFrom(
-        backgroundColor: AppTheme.fieldColor,
-        foregroundColor: Colors.black,
+        backgroundColor: p.inset,
+        foregroundColor: p.ink,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         shape: const StadiumBorder(),
       ),
@@ -391,7 +395,7 @@ class _TambahBukuScreenState extends State<TambahBukuScreen> {
         Row(
           children: [
             Expanded(child: _judulBagian('Informasi Utama Karya')),
-            const Text(
+            Text(
               'WAJIB DIISI *',
               style: TextStyle(
                 fontSize: 11,
@@ -407,8 +411,8 @@ class _TambahBukuScreenState extends State<TambahBukuScreen> {
         Row(
           children: [
             Expanded(child: _label('ISBN / Nomor Barcode')),
-            const Padding(
-              padding: EdgeInsets.only(bottom: 8),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
               child: Text(
                 'Opsional',
                 style: TextStyle(fontSize: 12, color: AppTheme.muted),
@@ -429,8 +433,8 @@ class _TambahBukuScreenState extends State<TambahBukuScreen> {
                 icon: const Icon(Icons.qr_code_scanner, size: 16),
                 label: const Text('Pindai'),
                 style: TextButton.styleFrom(
-                  backgroundColor: const Color(0xFFE2E2DF),
-                  foregroundColor: Colors.black,
+                  backgroundColor: AppTheme.palette.track,
+                  foregroundColor: AppTheme.palette.ink,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(6),
                   ),
@@ -585,12 +589,14 @@ class _TambahBukuScreenState extends State<TambahBukuScreen> {
                   });
                 },
                 showCheckmark: false,
-                selectedColor: Colors.black,
-                backgroundColor: AppTheme.fieldColor,
+                selectedColor: AppTheme.palette.surfaceStrong,
+                backgroundColor: AppTheme.palette.inset,
                 side: BorderSide.none,
                 shape: const StadiumBorder(),
                 labelStyle: TextStyle(
-                  color: bahasaTerpilih == bahasa ? Colors.white : Colors.black,
+                  color: bahasaTerpilih == bahasa
+                      ? AppTheme.palette.onPrimary
+                      : AppTheme.palette.ink,
                 ),
               ),
           ],
@@ -616,8 +622,9 @@ class _TambahBukuScreenState extends State<TambahBukuScreen> {
                     }
                   });
                 },
-                selectedColor: const Color(0xFFDADAD7),
-                backgroundColor: AppTheme.fieldColor,
+                selectedColor: AppTheme.palette.selectedTileBg,
+                backgroundColor: AppTheme.palette.inset,
+                labelStyle: TextStyle(color: AppTheme.palette.ink),
                 side: BorderSide.none,
                 shape: const StadiumBorder(),
               ),
@@ -677,8 +684,9 @@ class _TambahBukuScreenState extends State<TambahBukuScreen> {
 
   // Kartu pilihan status (dipakai 3x)
   Widget _kartuStatus(IconData icon, String label, String? keterangan) {
+    final p = AppTheme.palette;
     bool dipilih = statusTerpilih == label;
-    Color warnaTeks = dipilih ? Colors.white : Colors.black;
+    Color warnaTeks = dipilih ? p.onPrimary : p.ink;
 
     return InkWell(
       onTap: () {
@@ -690,7 +698,7 @@ class _TambahBukuScreenState extends State<TambahBukuScreen> {
       child: Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: dipilih ? Colors.black : AppTheme.fieldColor,
+          color: dipilih ? p.surfaceStrong : p.inset,
           borderRadius: BorderRadius.circular(8),
         ),
         child: Column(
@@ -704,7 +712,9 @@ class _TambahBukuScreenState extends State<TambahBukuScreen> {
                 keterangan,
                 style: TextStyle(
                   fontSize: 11,
-                  color: dipilih ? Colors.white70 : AppTheme.muted,
+                  color: dipilih
+                      ? p.onPrimary.withAlpha(190)
+                      : p.muted,
                 ),
               ),
           ],
@@ -716,7 +726,9 @@ class _TambahBukuScreenState extends State<TambahBukuScreen> {
   // 6. Tombol Simpan
 
   Widget _tombolSimpan() {
+    final p = AppTheme.palette;
     return ElevatedButton.icon(
+<<<<<<< HEAD
       onPressed: _isSubmitting ? null : simpanBuku,
       icon: _isSubmitting
           ? const SizedBox(
@@ -730,6 +742,21 @@ class _TambahBukuScreenState extends State<TambahBukuScreen> {
           : const Icon(Icons.bookmark_border),
       label: Text(_isSubmitting ? 'Menyimpan...' : 'Simpan & Tambahkan ke Library'),
       style: ElevatedButton.styleFrom(shape: const StadiumBorder()),
+=======
+      onPressed: simpanBuku,
+      icon: const Icon(Icons.bookmark_border),
+      label: Text(
+        AppStrings.t(
+          'Simpan & Tambahkan ke Pustaka',
+          'Save & Add to Library',
+        ),
+      ),
+      style: ElevatedButton.styleFrom(
+        backgroundColor: p.surfaceStrong,
+        foregroundColor: p.onPrimary,
+        shape: const StadiumBorder(),
+      ),
+>>>>>>> front-end_calvin
     );
   }
 }
