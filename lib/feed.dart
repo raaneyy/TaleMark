@@ -140,6 +140,38 @@ class _FeedPageState extends State<FeedPage> {
     }
   }
 
+// Membuka lembar komentar untuk postingan yang dipilih
+  Future<void> _openComments(Map<String, dynamic> post) async {
+    final changed = await showCommentsSheet(
+      context,
+      idPost: (post['id_post'] as num).toInt(),
+    );
+    if (changed == true) {
+      _loadPosts();
+    }
+  }
+
+  // Menyukai atau membatalkan suka pada kartu postingan utama
+  Future<void> _togglePostLike(Map<String, dynamic> post) async {
+    try {
+      final res = await PostService.togglePostLike(
+        (post['id_post'] as num).toInt(),
+      );
+      if (!mounted) return;
+      setState(() {
+        post['is_liked'] = res['liked'];
+        post['likes_count'] = res['likes_count'];
+      });
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
+        );
+    }
+  }
+
   void _blockUser(String handle, String name) {
     if (!mounted) return;
     setState(() => _blocked.add(handle));
@@ -272,7 +304,9 @@ class _FeedPageState extends State<FeedPage> {
                   _QuotePostCard(
                     name: post['author_name']?.toString() ?? 'Pengguna',
                     handle: post['author_handle']?.toString() ?? '@reader',
-                    time: post['created_at']?.toString() ?? '',
+                    time: (post['time_ago'] ?? post['created_at'] ?? '')
+                        .toString()
+                        .toUpperCase(),
                     caption: post['caption']?.toString() ?? '',
                     postStatus: post['post_status']?.toString() ?? 'public',
                     isOwner: post['is_owner'] == true,
@@ -280,6 +314,7 @@ class _FeedPageState extends State<FeedPage> {
                     bookName: post['book_name']?.toString(),
                     bookAuthor: post['book_author']?.toString(),
                     quote: post['isi_kutipan']?.toString(),
+                    commentsCount: (post['comments_count'] as num?)?.toInt() ?? 0,
                     avatarColors: const [Color(0xFF5B3A29), Color(0xFFB08968)],
                     onBlock: () => _blockUser(
                       post['author_handle']?.toString() ?? '@reader',
@@ -287,6 +322,10 @@ class _FeedPageState extends State<FeedPage> {
                     ),
                     onEdit: () => _editPost(post),
                     onDelete: () => _deletePost(post),
+                    onCommentTap: () => _openComments(post),
+                    likesCount: (post['likes_count'] as num?)?.toInt() ?? 0,
+                    isLiked: post['is_liked'] == true,
+                    onLikeTap: () => _togglePostLike(post),
                   ),
                   const SizedBox(height: 16),
                 ],
@@ -894,6 +933,11 @@ class _QuotePostCard extends StatelessWidget {
   final VoidCallback? onBlock;
   final VoidCallback? onEdit;
   final VoidCallback? onDelete;
+  final int commentsCount;
+  final VoidCallback? onCommentTap;
+  final int likesCount;
+  final bool isLiked;
+  final VoidCallback? onLikeTap;
 
   const _QuotePostCard({
     required this.name,
@@ -913,6 +957,11 @@ class _QuotePostCard extends StatelessWidget {
     this.onBlock,
     this.onEdit,
     this.onDelete,
+    this.commentsCount = 0,
+    this.onCommentTap,
+    this.likesCount = 0,
+    this.isLiked = false,
+    this.onLikeTap,
   });
 
   @override
@@ -1085,7 +1134,13 @@ class _QuotePostCard extends StatelessWidget {
               Text(caption!, style: const TextStyle(fontSize: 14, height: 1.7)),
             ],
             const SizedBox(height: 12),
-            const _PostActions(likes: 0, comments: 0),
+            _PostActions(
+              likes: likesCount,
+              isLiked: isLiked,
+              comments: commentsCount,
+              onLikeTap: onLikeTap,
+              onCommentTap: onCommentTap,
+            ),
           ],
         ),
       ),
@@ -1188,12 +1243,18 @@ class _PostActions extends StatefulWidget {
   final int? comments;
   final String? commentLabel;
   final bool showShare;
+  final VoidCallback? onCommentTap;
+  final bool isLiked;
+  final VoidCallback? onLikeTap;
 
   const _PostActions({
     required this.likes,
     this.comments,
     this.commentLabel,
     this.showShare = true,
+    this.onCommentTap,
+    this.isLiked = false,
+    this.onLikeTap,
   });
 
   @override
@@ -1206,19 +1267,25 @@ class _PostActionsState extends State<_PostActions> {
 
   @override
   Widget build(BuildContext context) {
-    final likes = widget.likes + (_liked ? 1 : 0);
+    final isControlled = widget.onLikeTap != null;
+    final liked = isControlled ? widget.isLiked : _liked;
+    final likes = isControlled
+        ? widget.likes
+        : (widget.likes + (_liked ? 1 : 0));
     return Row(
       children: [
         InkWell(
           borderRadius: BorderRadius.circular(12),
-          onTap: () => setState(() => _liked = !_liked),
+          onTap: isControlled
+            ? widget.onLikeTap
+            : () => setState(() => _liked = !_liked),
           child: Padding(
             padding: const EdgeInsets.all(4),
             child: Row(
               children: [
                 Icon(
-                  _liked ? Icons.favorite : Icons.favorite_border,
-                  color: _liked ? Colors.red : _ink,
+                  liked ? Icons.favorite : Icons.favorite_border,
+                  color: liked ? Colors.red : _ink,
                   size: 26,
                 ),
                 const SizedBox(width: 6),
@@ -1231,16 +1298,23 @@ class _PostActionsState extends State<_PostActions> {
           ),
         ),
         const SizedBox(width: 12),
-        Row(
-          children: [
-            const Icon(Icons.mode_comment_outlined, size: 24),
-            const SizedBox(width: 6),
-            Text(
-              widget.commentLabel ?? '${widget.comments ?? 0}',
-              style: const TextStyle(fontSize: 16, color: _muted),
+        InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: widget.onCommentTap,
+            child: Padding(
+              padding: const EdgeInsets.all(4),
+              child: Row(
+                children: [
+                  const Icon(Icons.mode_comment_outlined, size: 24),
+                  const SizedBox(width: 6),
+                  Text(
+                    widget.commentLabel ?? '${widget.comments ?? 0}',
+                    style: const TextStyle(fontSize: 16, color: _muted),
+                  ),
+                ],
+              ),
             ),
-          ],
-        ),
+          ),
         const SizedBox(width: 8),
         Expanded(
           child: Align(
@@ -2481,6 +2555,751 @@ class _FmtButton extends StatelessWidget {
         ),
         child: child,
       ),
+    );
+  }
+}
+
+//komentar postingan
+Future<bool?> showCommentsSheet(
+  BuildContext context, {
+  required int idPost,
+}) {
+  return showModalBottomSheet<bool>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    backgroundColor: Colors.white,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+    ),
+    builder: (_) => _CommentsSheet(idPost: idPost),
+  );
+}
+
+class _CommentsSheet extends StatefulWidget {
+  final int idPost;
+  const _CommentsSheet({required this.idPost});
+
+  @override
+  State<_CommentsSheet> createState() => _CommentsSheetState();
+}
+
+class _CommentsSheetState extends State<_CommentsSheet> {
+  final TextEditingController _commentCtrl = TextEditingController();
+  final FocusNode _focusNode = FocusNode();
+
+  List<Map<String, dynamic>> _comments = [];
+  bool _isLoading = true;
+  bool _isSending = false;
+  bool _hasChanged = false;
+  String? _errorMessage;
+  String _currentUserName = 'Pengguna';
+
+  int? _replyingToId;
+  String? _replyingToName;
+
+  // Menghitung total komentar utama ditambah seluruh balasannya
+  int get _totalCommentsCount {
+    int total = 0;
+    for (final c in _comments) {
+      total += 1; // 1 komentar utama
+      if (c['replies'] is List) {
+        total += (c['replies'] as List).length; // tambah jumlah balasannya
+      }
+    }
+    return total;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _loadUserName();
+    _loadComments();
+  }
+
+  Future<void> _loadUserName() async {
+    final name = await AuthService.getUserName();
+    if (mounted && name != null && name.isNotEmpty) {
+      setState(() => _currentUserName = name);
+    }
+  }
+
+  Future<void> _loadComments() async {
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
+    try {
+      final data = await PostService.getComments(widget.idPost);
+      if (!mounted) return;
+      setState(() {
+        _comments = data;
+        _isLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _errorMessage = e.toString().replaceFirst('Exception: ', '');
+        _isLoading = false;
+      });
+    }
+  }
+
+  Future<void> _submit() async {
+    final text = _commentCtrl.text.trim();
+    if (text.isEmpty || _isSending) return;
+
+    setState(() => _isSending = true);
+    try {
+      final String msg;
+      if (_replyingToId != null) {
+        msg = await PostService.replyComment(
+          idKomentar: _replyingToId!,
+          reply: text,
+        );
+      } else {
+        msg = await PostService.addComment(
+          idPost: widget.idPost,
+          comment: text,
+        );
+      }
+
+      if (!mounted) return;
+      _commentCtrl.clear();
+      setState(() {
+        _isSending = false;
+        _replyingToId = null;
+        _replyingToName = null;
+        _hasChanged = true;
+      });
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(msg)));
+      await _loadComments();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isSending = false);
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
+        );
+    }
+  }
+
+  Future<void> _deleteComment(int idKomentar) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Hapus Komentar?'),
+        content: const Text('Komentar yang dihapus tidak dapat dikembalikan.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: FilledButton.styleFrom(backgroundColor: _danger),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm != true) return;
+
+    try {
+      final msg = await PostService.deleteComment(idKomentar);
+      if (!mounted) return;
+      setState(() => _hasChanged = true);
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(msg)));
+      await _loadComments();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
+        );
+    }
+  }
+
+// Menampilkan konfirmasi lalu menghapus satu balasan komentar milik sendiri
+  Future<void> _deleteReply(int idKomentar, int replyIndex) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Hapus Balasan?'),
+        content: const Text('Balasan yang dihapus tidak dapat dikembalikan.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: FilledButton.styleFrom(backgroundColor: _danger),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm != true) return;
+
+    try {
+      final msg = await PostService.deleteReply(
+        idKomentar: idKomentar,
+        replyIndex: replyIndex,
+      );
+      if (!mounted) return;
+      setState(() => _hasChanged = true);
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(msg)));
+      await _loadComments();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
+        );
+    }
+  }
+
+  void _startReply(int idKomentar, String authorName) {
+    setState(() {
+      _replyingToId = idKomentar;
+      _replyingToName = authorName;
+    });
+    _focusNode.requestFocus();
+  }
+
+  Future<void> _toggleLike({
+  required int idKomentar,
+  int replyIndex = -1,
+}) async {
+  try {
+    final res = await PostService.toggleCommentLike(
+      idKomentar: idKomentar,
+      replyIndex: replyIndex,
+    );
+    if (!mounted) return;
+    setState(() {
+      for (final c in _comments) {
+        if ((c['id_komentar'] as num).toInt() == idKomentar) {
+          if (replyIndex == -1) {
+            c['is_liked'] = res['liked'];
+            c['likes_count'] = res['likes_count'];
+          } else if (c['replies'] is List) {
+            final list = c['replies'] as List;
+            if (replyIndex >= 0 && replyIndex < list.length) {
+              final r = Map<String, dynamic>.from(list[replyIndex] as Map);
+              r['is_liked'] = res['liked'];
+              r['likes_count'] = res['likes_count'];
+              list[replyIndex] = r;
+            }
+          }
+          break;
+        }
+      }
+    });
+  } catch (e) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
+      );
+  }
+}
+
+Widget _buildLikeButton({
+  required int idKomentar,
+  required int replyIndex,
+  required bool liked,
+  required int likesCount,
+  double iconSize = 18,
+  double fontSize = 13,
+}) {
+  return InkWell(
+    borderRadius: BorderRadius.circular(12),
+    onTap: () => _toggleLike(
+      idKomentar: idKomentar,
+      replyIndex: replyIndex,
+    ),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            liked ? Icons.favorite : Icons.favorite_border,
+            size: iconSize,
+            color: liked ? Colors.red : _muted,
+          ),
+          const SizedBox(width: 5),
+          Text(
+            '$likesCount',
+            style: TextStyle(color: _muted, fontSize: fontSize),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+  @override
+  void dispose() {
+    _commentCtrl.dispose();
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    final myInitial = _currentUserName.isNotEmpty
+        ? _currentUserName[0].toUpperCase()
+        : 'U';
+
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) {
+          Navigator.pop(context, _hasChanged);
+        }
+      },
+      child: Padding(
+        padding: EdgeInsets.only(bottom: bottomInset),
+        child: SizedBox(
+          height: MediaQuery.of(context).size.height * 0.74,
+          child: Column(
+            children: [
+              // Garis pegangan atas (drag handle)
+              Padding(
+                padding: const EdgeInsets.only(top: 10, bottom: 10),
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: _ink,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+              ),
+              // Judul: Komentar (jumlah)
+              Padding(
+                padding: const EdgeInsets.only(top: 6, bottom: 14),
+                child: Text(
+                  'Komentar ($_totalCommentsCount)',
+                  style: const TextStyle(
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w700,
+                    color: _ink,
+                  ),
+                ),
+              ),
+              // Garis tipis dengan jarak tepi kiri & kanan (sesuai Figma)
+              const Divider(
+                height: 1,
+                indent: 20,
+                endIndent: 20,
+                color: Color(0xFFEEECE8),
+              ),
+              // Daftar komentar
+              Expanded(
+                child: _isLoading
+                    ? const Center(child: CircularProgressIndicator(color: _ink))
+                    : _errorMessage != null
+                        ? Center(
+                            child: Padding(
+                              padding: const EdgeInsets.all(20),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    _errorMessage!,
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(color: _muted),
+                                  ),
+                                  const SizedBox(height: 12),
+                                  FilledButton(
+                                    onPressed: _loadComments,
+                                    style: FilledButton.styleFrom(
+                                      backgroundColor: _ink,
+                                    ),
+                                    child: const Text('Coba Lagi'),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          )
+                        : _comments.isEmpty
+                            ? const Center(
+                                child: Padding(
+                                  padding: EdgeInsets.all(24),
+                                  child: Text(
+                                    'Belum ada komentar.\nJadilah yang pertama menanggapi unggahan ini!',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(color: _muted, height: 1.5),
+                                  ),
+                                ),
+                              )
+                            : ListView.separated(
+                                padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+                                itemCount: _comments.length,
+                                separatorBuilder: (context, index) => const Divider(
+                                  height: 30,
+                                  thickness: 1,
+                                  color: Color(0xFFEEECE8),
+                                ),
+                                itemBuilder: (_, i) => _buildCommentItem(_comments[i]),
+                              ),
+              ),
+              // Penanda jika sedang membalas komentar seseorang
+              if (_replyingToId != null)
+                Container(
+                  width: double.infinity,
+                  color: _chip,
+                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Membalas $_replyingToName',
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: _muted,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      InkWell(
+                        onTap: () => setState(() {
+                          _replyingToId = null;
+                          _replyingToName = null;
+                        }),
+                        child: const Icon(Icons.close, size: 18, color: _muted),
+                      ),
+                    ],
+                  ),
+                ),
+              const Divider(
+                height: 1,
+                indent: 20,
+                endIndent: 20,
+                color: Color(0xFFEEECE8),
+              ),
+              // Kolom input komentar di bagian bawah
+              SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 12, 18, 12),
+                  child: Row(
+                    children: [
+                      _Avatar(
+                        size: 38,
+                        initials: myInitial,
+                        colors: const [Color(0xFF5B3A29), Color(0xFFB08968)],
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Container(
+                          padding: const EdgeInsets.only(left: 16, right: 6),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF3F2EF),
+                            borderRadius: BorderRadius.circular(24),
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: TextField(
+                                  controller: _commentCtrl,
+                                  focusNode: _focusNode,
+                                  textInputAction: TextInputAction.send,
+                                  onSubmitted: (_) => _submit(),
+                                  decoration: InputDecoration(
+                                    hintText: _replyingToId != null
+                                        ? 'Tulis balasan...'
+                                        : 'Tulis komentar...',
+                                    hintStyle: const TextStyle(
+                                      color: _muted,
+                                      fontSize: 14,
+                                    ),
+                                    border: InputBorder.none,
+                                  ),
+                                ),
+                              ),
+                              InkWell(
+                                onTap: _isSending ? null : _submit,
+                                borderRadius: BorderRadius.circular(20),
+                                child: Container(
+                                  width: 34,
+                                  height: 34,
+                                  decoration: const BoxDecoration(
+                                    color: _ink,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: _isSending
+                                      ? const Padding(
+                                          padding: EdgeInsets.all(8),
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                            color: Colors.white,
+                                          ),
+                                        )
+                                      : const Icon(
+                                          Icons.arrow_upward,
+                                          color: Colors.white,
+                                          size: 18,
+                                        ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCommentItem(Map<String, dynamic> item) {
+    final idKomentar = (item['id_komentar'] as num).toInt();
+    final authorName = item['author_name']?.toString() ?? 'Pengguna';
+    final initial = authorName.isNotEmpty ? authorName[0].toUpperCase() : 'U';
+    final timeAgo = item['time_ago']?.toString() ?? 'Baru saja';
+    final commentText = item['comment']?.toString() ?? '';
+    final isOwner = item['is_owner'] == true;
+    final isPostAuthor = item['is_post_author'] == true;
+
+    final List rawReplies =
+        (item['replies'] is List) ? item['replies'] as List : [];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _Avatar(
+              size: 38,
+              initials: initial,
+              colors: const [Color(0xFF4E342E), Color(0xFFA1887F)],
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    isPostAuthor ? '$authorName · Penulis' : authorName,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 14,
+                      color: _ink,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    timeAgo,
+                    style: const TextStyle(color: _muted, fontSize: 12.5),
+                  ),
+                  const SizedBox(height: 7),
+                  Text(
+                    commentText,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      height: 1.45,
+                      color: Color(0xFF222222),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      InkWell(
+                        onTap: () => _startReply(idKomentar, authorName),
+                        child: const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 4),
+                          child: Text(
+                            'Balas',
+                            style: TextStyle(
+                              color: _muted,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ),
+                      if (isOwner) ...[
+                        const SizedBox(width: 16),
+                        InkWell(
+                          onTap: () => _deleteComment(idKomentar),
+                          child: const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 4),
+                            child: Text(
+                              'Hapus',
+                              style: TextStyle(
+                                color: _danger,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                      const Spacer(),
+                      _buildLikeButton(
+                        idKomentar: idKomentar,
+                        replyIndex: -1,
+                        liked: item['is_liked'] == true,
+                        likesCount: (item['likes_count'] as num?)?.toInt() ?? 0,
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        // Daftar balasan menjorok ke dalam dengan garis tipis di kiri (sesuai Figma)
+        if (rawReplies.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(left: 20, top: 14),
+            child: Container(
+              padding: const EdgeInsets.only(left: 14),
+              decoration: const BoxDecoration(
+                border: Border(
+                  left: BorderSide(color: Color(0xFFE5E4E0), width: 1.2),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (int idx = 0; idx < rawReplies.length; idx++) ...[
+                    _buildReplyItem(
+                      idKomentar: idKomentar,
+                      index: idx,
+                      reply: Map<String, dynamic>.from(rawReplies[idx] as Map),
+                    ),
+                    if (idx < rawReplies.length - 1) const SizedBox(height: 14),
+                  ],
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildReplyItem({
+    required int idKomentar,
+    required int index,
+    required Map<String, dynamic> reply,
+  }) {
+    final replyAuthor = reply['author_name']?.toString() ?? 'Balasan';
+    final replyTime = reply['time_ago']?.toString() ?? 'Baru saja';
+    final replyBody = reply['body']?.toString() ?? '';
+    final initial = replyAuthor.isNotEmpty ? replyAuthor[0].toUpperCase() : 'B';
+    final isOwner = reply['is_owner'] == true;
+    final replyIdx = (reply['reply_index'] as num?)?.toInt() ?? index;
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _Avatar(
+          size: 32,
+          initials: initial,
+          colors: const [Color(0xFF6D4C41), Color(0xFFD7B899)],
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                replyAuthor,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 13.5,
+                  color: _ink,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                replyTime,
+                style: const TextStyle(color: _muted, fontSize: 12),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                replyBody,
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  height: 1.45,
+                  color: Color(0xFF222222),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  InkWell(
+                    onTap: () => _startReply(idKomentar, replyAuthor),
+                    child: const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 4),
+                      child: Text(
+                        'Balas',
+                        style: TextStyle(
+                          color: _muted,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (isOwner) ...[
+                    const SizedBox(width: 16),
+                    InkWell(
+                      onTap: () => _deleteReply(idKomentar, replyIdx),
+                      child: const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 4),
+                        child: Text(
+                          'Hapus',
+                          style: TextStyle(
+                            color: _danger,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                  const Spacer(),
+                  _buildLikeButton(
+                    idKomentar: idKomentar,
+                    replyIndex: replyIdx,
+                    liked: reply['is_liked'] == true,
+                    likesCount: (reply['likes_count'] as num?)?.toInt() ?? 0,
+                    iconSize: 17,
+                    fontSize: 12.5,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

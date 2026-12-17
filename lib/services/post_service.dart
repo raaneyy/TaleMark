@@ -124,4 +124,179 @@ class PostService {
       throw Exception('Koneksi ke server waktu habis (timeout).');
     }
   }
+  
+  /// mengambil daftar komentar dari sebuah postingan
+  static Future<List<Map<String, dynamic>>> getComments(int idPost) async {   
+    try {
+      final headers = await _getHeaders();
+      final response = await http
+          .get(Uri.parse('$_baseUrl/posts/$idPost/comments'), headers: headers)
+          .timeout(const Duration(seconds: 15));
+
+      final data = jsonDecode(response.body);
+      if (response.statusCode == 200 && data['success'] == true) {
+        final List list = data['data'] ?? [];
+        return list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      }
+      throw Exception(data['message'] ?? 'Gagal memuat komentar.');
+    } on SocketException {
+      throw Exception('Tidak dapat terhubung ke server ($_baseUrl).');
+    } on TimeoutException {
+      throw Exception('Koneksi ke server waktu habis (timeout).');
+    }
+  }
+
+  /// mengirim komentar baru ke sebuah postingan
+  static Future<String> addComment({
+    required int idPost,
+    required String comment,
+  }) async {
+    try {
+      final headers = await _getHeaders();
+      final response = await http
+          .post(
+            Uri.parse('$_baseUrl/posts/$idPost/comments'),
+            headers: headers,
+            body: jsonEncode({'comment': comment}),
+          )
+          .timeout(const Duration(seconds: 15));
+
+      final data = jsonDecode(response.body);
+      if (response.statusCode == 201 && data['success'] == true) {
+        return data['message']?.toString() ?? 'Komentar berhasil dikirim!';
+      }
+      throw Exception(data['message'] ?? 'Gagal mengirim komentar.');
+    } on SocketException {
+      throw Exception('Tidak dapat terhubung ke server ($_baseUrl).');
+    } on TimeoutException {
+      throw Exception('Koneksi ke server waktu habis (timeout).');
+    }
+  }
+
+  /// mengirim balasan pada sebuah komentar
+  static Future<String> replyComment({
+    required int idKomentar,
+    required String reply,
+  }) async {
+    try {
+      final headers = await _getHeaders();
+      final response = await http
+          .post(
+            Uri.parse('$_baseUrl/comments/$idKomentar/reply'),
+            headers: headers,
+            body: jsonEncode({'reply': reply}),
+          )
+          .timeout(const Duration(seconds: 15));
+
+      final data = jsonDecode(response.body);
+      if (response.statusCode == 200 && data['success'] == true) {
+        return data['message']?.toString() ?? 'Balasan berhasil dikirim!';
+      }
+      throw Exception(data['message'] ?? 'Gagal mengirim balasan.');
+    } on SocketException {
+      throw Exception('Tidak dapat terhubung ke server ($_baseUrl).');
+    } on TimeoutException {
+      throw Exception('Koneksi ke server waktu habis (timeout).');
+    }
+  }
+
+  /// menghapus komentar milik sendiri
+  static Future<String> deleteComment(int idKomentar) async {
+    try {
+      final headers = await _getHeaders();
+      final response = await http
+          .delete(Uri.parse('$_baseUrl/comments/$idKomentar'), headers: headers)
+          .timeout(const Duration(seconds: 15));
+
+      final data = jsonDecode(response.body);
+      if (response.statusCode == 200 && data['success'] == true) {
+        return data['message']?.toString() ?? 'Komentar berhasil dihapus.';
+      }
+      throw Exception(data['message'] ?? 'Gagal menghapus komentar.');
+    } on SocketException {
+      throw Exception('Tidak dapat terhubung ke server ($_baseUrl).');
+    } on TimeoutException {
+      throw Exception('Koneksi ke server waktu habis (timeout).');
+    }
+  }
+
+  /// menyukai atau membatalkan suka pada komentar utama / balasan
+  static Future<Map<String, dynamic>> toggleCommentLike({
+    required int idKomentar,
+    int replyIndex = -1,
+  }) async {
+    try {
+      final headers = await _getHeaders();
+      final response = await http
+          .post(
+            Uri.parse('$_baseUrl/comments/$idKomentar/like'),
+            headers: headers,
+            body: jsonEncode({'reply_index': replyIndex}),
+          )
+          .timeout(const Duration(seconds: 15));
+
+      final data = jsonDecode(response.body);
+      if (response.statusCode == 200 && data['success'] == true) {
+        return {
+          'liked': data['liked'] == true,
+          'likes_count': (data['likes_count'] as num?)?.toInt() ?? 0,
+        };
+      }
+      throw Exception(data['message'] ?? 'Gagal memperbarui suka komentar.');
+    } on SocketException {
+      throw Exception('Tidak dapat terhubung ke server ($_baseUrl).');
+    } on TimeoutException {
+      throw Exception('Koneksi ke server waktu habis (timeout).');
+    }
+  }
+
+  
+  /// menyukai atau membatalkan suka pada postingan utama
+  static Future<Map<String, dynamic>> togglePostLike(int idPost) async {
+    try {
+      final headers = await _getHeaders();
+      final response = await http
+          .post(Uri.parse('$_baseUrl/posts/$idPost/like'), headers: headers)
+          .timeout(const Duration(seconds: 15));
+
+      final data = jsonDecode(response.body);
+      if (response.statusCode == 200 && data['success'] == true) {
+        return {
+          'liked': data['liked'] == true,
+          'likes_count': (data['likes_count'] as num?)?.toInt() ?? 0,
+        };
+      }
+      throw Exception(data['message'] ?? 'Gagal memperbarui suka unggahan.');
+    } on SocketException {
+      throw Exception('Tidak dapat terhubung ke server ($_baseUrl).');
+    } on TimeoutException {
+      throw Exception('Koneksi ke server waktu habis (timeout).');
+    }
+  }
+
+  /// menghapus satu balasan komentar milik sendiri
+  static Future<String> deleteReply({
+    required int idKomentar,
+    required int replyIndex,
+  }) async {
+    try {
+      final headers = await _getHeaders();
+      final response = await http
+          .delete(
+            Uri.parse('$_baseUrl/comments/$idKomentar/reply/$replyIndex'),
+            headers: headers,
+          )
+          .timeout(const Duration(seconds: 15));
+
+      final data = jsonDecode(response.body);
+      if (response.statusCode == 200 && data['success'] == true) {
+        return data['message']?.toString() ?? 'Balasan komentar berhasil dihapus.';
+      }
+      throw Exception(data['message'] ?? 'Gagal menghapus balasan komentar.');
+    } on SocketException {
+      throw Exception('Tidak dapat terhubung ke server ($_baseUrl).');
+    } on TimeoutException {
+      throw Exception('Koneksi ke server waktu habis (timeout).');
+    }
+  }
 }
