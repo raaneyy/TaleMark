@@ -299,4 +299,71 @@ class PostService {
       throw Exception('Koneksi ke server waktu habis (timeout).');
     }
   }
+
+  /// melaporkan postingan milik pengguna lain ke backend
+  static Future<Map<String, dynamic>> reportPost({
+    required int idPost,
+    required String reason,
+    String? detail,
+  }) async {
+    try {
+      final headers = await _getHeaders();
+      final response = await http
+          .post(
+            Uri.parse('$_baseUrl/posts/$idPost/report'),
+            headers: headers,
+            body: jsonEncode({
+              'reason': reason,
+              if (detail != null && detail.trim().isNotEmpty)
+                'detail': detail.trim(),
+            }),
+          )
+          .timeout(const Duration(seconds: 15));
+
+      final Map<String, dynamic> data;
+      try {
+        data = Map<String, dynamic>.from(jsonDecode(response.body) as Map);
+      } catch (_) {
+        throw Exception('Respons server tidak valid (${response.statusCode}).');
+      }
+
+      if (response.statusCode == 201 && data['success'] == true) {
+        final payload = (data['data'] is Map)
+            ? Map<String, dynamic>.from(data['data'] as Map)
+            : <String, dynamic>{};
+        return {
+          'message': data['message']?.toString() ??
+              'Postingan berhasil dilaporkan. Terima kasih telah menjaga komunitas TaleMark.',
+          'status_laporan': payload['status_laporan']?.toString() ?? 'baru',
+        };
+      }
+
+      if (response.statusCode == 409) {
+        throw Exception(
+          data['message']?.toString() ?? 'Kamu sudah melaporkan postingan ini.',
+        );
+      }
+
+      if (response.statusCode == 404) {
+        throw Exception(
+          data['message']?.toString() ??
+              'Postingan ini sudah tidak ada atau telah dihapus.',
+        );
+      }
+
+if (response.statusCode == 429) {
+  throw Exception('Terlalu banyak percobaan. Coba lagi sebentar lagi.');
+}
+
+      throw Exception(data['message']?.toString() ?? 'Gagal mengirim laporan.');
+    } on SocketException {
+      throw Exception(
+        'Tidak ada koneksi internet atau tidak dapat terhubung ke server.',
+      );
+    } on TimeoutException {
+      throw Exception(
+        'Koneksi ke server waktu habis. Periksa jaringanmu lalu coba lagi.',
+      );
+    }
+  }
 }

@@ -302,6 +302,7 @@ class _FeedPageState extends State<FeedPage> {
               else
                 for (final post in visiblePosts) ...[
                   _QuotePostCard(
+                    idPost: (post['id_post'] as num).toInt(),
                     name: post['author_name']?.toString() ?? 'Pengguna',
                     handle: post['author_handle']?.toString() ?? '@reader',
                     time: (post['time_ago'] ?? post['created_at'] ?? '')
@@ -326,6 +327,14 @@ class _FeedPageState extends State<FeedPage> {
                     likesCount: (post['likes_count'] as num?)?.toInt() ?? 0,
                     isLiked: post['is_liked'] == true,
                     onLikeTap: () => _togglePostLike(post),
+                    isReported: post['is_reported'] == true,
+                    reportStatus: post['report_status']?.toString(),
+                    onReported: (status) {
+                      setState(() {
+                        post['is_reported'] = true;
+                        post['report_status'] = status;
+                      });
+                    },
                   ),
                   const SizedBox(height: 16),
                 ],
@@ -913,11 +922,24 @@ class _StatsCard extends StatelessWidget {
   }
 }
 
-// ═══════════════════════════════════════════════════════════════
 //  3. SHARED: kartu kutipan, tab chips, aksi, avatar, dll.
-// ═══════════════════════════════════════════════════════════════
+// Mengubah status_laporan dari database menjadi label yang ramah bagi pelapor
+String _reportStatusLabel(String? status) {
+  switch (status) {
+    case 'diproses':
+      return 'Sedang ditinjau';
+    case 'selesai':
+      return 'Sudah ditindaklanjuti';
+    case 'ditolak':
+      return 'Tidak ditemukan pelanggaran';
+    case 'baru':
+    default:
+      return 'Menunggu tinjauan';
+  }
+}
 
-class _QuotePostCard extends StatelessWidget {
+class _QuotePostCard extends StatefulWidget {
+  final int? idPost;
   final String name, handle, time;
   final String? caption;
   final String? postStatus;
@@ -938,12 +960,16 @@ class _QuotePostCard extends StatelessWidget {
   final int likesCount;
   final bool isLiked;
   final VoidCallback? onLikeTap;
+  final bool isReported;
+  final String? reportStatus;
+  final ValueChanged<String>? onReported;
 
   const _QuotePostCard({
     required this.name,
     required this.handle,
     required this.time,
     required this.avatarColors,
+    this.idPost,
     this.caption,
     this.postStatus,
     this.isOwner = false,
@@ -962,13 +988,114 @@ class _QuotePostCard extends StatelessWidget {
     this.likesCount = 0,
     this.isLiked = false,
     this.onLikeTap,
+    this.isReported = false,
+    this.reportStatus,
+    this.onReported,
   });
 
   @override
+  State<_QuotePostCard> createState() => _QuotePostCardState();
+}
+
+class _QuotePostCardState extends State<_QuotePostCard> {
+  // Status buka sementara: selalu mulai false saat baru dimuat / di-refresh
+  bool _isRevealed = false;
+
+  @override
+  void didUpdateWidget(covariant _QuotePostCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Jika postingan baru saja dilaporkan, langsung sembunyikan kartunya
+    if (!oldWidget.isReported && widget.isReported) {
+      _isRevealed = false;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final hasQuote = quote != null && quote!.trim().isNotEmpty;
-    final hasCaption = caption != null && caption!.trim().isNotEmpty;
-    final mainText = hasQuote ? quote! : (hasCaption ? caption! : _quoteText);
+    // Jika sudah dilaporkan dan belum dibuka sementara, tampilkan kartu ringkas
+    if (widget.isReported && !_isRevealed) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          decoration: BoxDecoration(
+            color: _card,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: const Color(0xFFE6E5E2)),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: const BoxDecoration(
+                  color: _chip,
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.visibility_off_outlined,
+                  size: 20,
+                  color: _muted,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text.rich(
+                  TextSpan(
+                    children: [
+                      const TextSpan(
+                        text: 'Kamu melaporkan postingan ini',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 13.5,
+                          color: _ink,
+                        ),
+                      ),
+                      TextSpan(
+                        text: ' · ${_reportStatusLabel(widget.reportStatus)}',
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: _muted,
+                        ),
+                      ),
+                    ],
+                  ),
+                  style: const TextStyle(height: 1.4),
+                ),
+              ),
+              const SizedBox(width: 10),
+              TextButton(
+                onPressed: () => setState(() => _isRevealed = true),
+                style: TextButton.styleFrom(
+                  backgroundColor: _chip,
+                  foregroundColor: _ink,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  textStyle: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                child: const Text('Tampilkan'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    final hasQuote = widget.quote != null && widget.quote!.trim().isNotEmpty;
+    final hasCaption =
+        widget.caption != null && widget.caption!.trim().isNotEmpty;
+    final mainText =
+        hasQuote ? widget.quote! : (hasCaption ? widget.caption! : _quoteText);
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -981,12 +1108,67 @@ class _QuotePostCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // Pita kecil saat postingan yang dilaporkan sedang dibuka sementara
+            if (widget.isReported) ...[
+              Container(
+                width: double.infinity,
+                margin: const EdgeInsets.only(bottom: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: _chip,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.flag_outlined, size: 15, color: _muted),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 4,
+                        children: [
+                          const Text(
+                            'Sudah kamu laporkan ·',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: _muted,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                          InkWell(
+                            onTap: () => setState(() => _isRevealed = false),
+                            borderRadius: BorderRadius.circular(6),
+                            child: const Padding(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: 2,
+                                vertical: 1,
+                              ),
+                              child: Text(
+                                'Sembunyikan lagi',
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  color: _ink,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             Row(
               children: [
                 Expanded(
                   child: InkWell(
                     borderRadius: BorderRadius.circular(12),
-                    onTap: linkToProfile
+                    onTap: widget.linkToProfile
                         ? () async {
                             final blocked = await Navigator.of(context)
                                 .push<bool>(
@@ -994,12 +1176,15 @@ class _QuotePostCard extends StatelessWidget {
                                     builder: (_) => const ProfilePage(),
                                   ),
                                 );
-                            if (blocked == true) onBlock?.call();
+                            if (blocked == true) widget.onBlock?.call();
                           }
                         : null,
                     child: Row(
                       children: [
-                        _Avatar(size: bigQuote ? 40 : 48, colors: avatarColors),
+                        _Avatar(
+                          size: widget.bigQuote ? 40 : 48,
+                          colors: widget.avatarColors,
+                        ),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Column(
@@ -1009,22 +1194,23 @@ class _QuotePostCard extends StatelessWidget {
                                 children: [
                                   Flexible(
                                     child: Text(
-                                      name,
+                                      widget.name,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
-                                        fontFamily: bigQuote ? _serif : null,
-                                        fontWeight: bigQuote
+                                        fontFamily:
+                                            widget.bigQuote ? _serif : null,
+                                        fontWeight: widget.bigQuote
                                             ? FontWeight.w600
                                             : FontWeight.w700,
-                                        fontSize: bigQuote ? 17 : 16,
+                                        fontSize: widget.bigQuote ? 17 : 16,
                                       ),
                                     ),
                                   ),
                                   const SizedBox(width: 8),
                                   Flexible(
                                     child: Text(
-                                      '•  $handle',
+                                      '•  ${widget.handle}',
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: const TextStyle(
@@ -1039,7 +1225,7 @@ class _QuotePostCard extends StatelessWidget {
                               Row(
                                 children: [
                                   Text(
-                                    time,
+                                    widget.time,
                                     style: const TextStyle(
                                       color: _muted,
                                       fontSize: 12,
@@ -1047,7 +1233,7 @@ class _QuotePostCard extends StatelessWidget {
                                       fontWeight: FontWeight.w600,
                                     ),
                                   ),
-                                  if (postStatus == 'privat') ...[
+                                  if (widget.postStatus == 'privat') ...[
                                     const SizedBox(width: 8),
                                     const Icon(
                                       Icons.lock_outline,
@@ -1073,16 +1259,19 @@ class _QuotePostCard extends StatelessWidget {
                   ),
                 ),
                 _PostMenuButton(
-                  author: name,
-                  handle: handle,
-                  isOwner: isOwner,
-                  onBlock: onBlock,
-                  onEdit: onEdit,
-                  onDelete: onDelete,
+                  idPost: widget.idPost,
+                  author: widget.name,
+                  handle: widget.handle,
+                  isOwner: widget.isOwner,
+                  isReported: widget.isReported,
+                  onBlock: widget.onBlock,
+                  onEdit: widget.onEdit,
+                  onDelete: widget.onDelete,
+                  onReported: widget.onReported,
                 ),
               ],
             ),
-            if (showBookBox && bookName != null) ...[
+            if (widget.showBookBox && widget.bookName != null) ...[
               const SizedBox(height: 12),
               Container(
                 width: double.infinity,
@@ -1095,51 +1284,58 @@ class _QuotePostCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      bookName!,
+                      widget.bookName!,
                       style: const TextStyle(
                         fontFamily: _serif,
                         fontSize: 18,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-                    if (bookAuthor != null && bookAuthor!.isNotEmpty)
+                    if (widget.bookAuthor != null &&
+                        widget.bookAuthor!.isNotEmpty)
                       Text(
-                        bookAuthor!,
+                        widget.bookAuthor!,
                         style: const TextStyle(color: _muted, fontSize: 14),
                       ),
                   ],
                 ),
               ),
-            ] else if (showBookBox) ...[
+            ] else if (widget.showBookBox) ...[
               const SizedBox(height: 12),
-              _BookBox(showLabel: showReadingLabel, bigTitle: bigQuote),
+              _BookBox(
+                showLabel: widget.showReadingLabel,
+                bigTitle: widget.bigQuote,
+              ),
             ],
             const SizedBox(height: 10),
-            if (!bigQuote)
+            if (!widget.bigQuote)
               const Icon(Icons.format_quote, color: _muted, size: 22),
             Padding(
-              padding: EdgeInsets.symmetric(vertical: bigQuote ? 10 : 4),
+              padding: EdgeInsets.symmetric(vertical: widget.bigQuote ? 10 : 4),
               child: Text(
-                bigQuote ? '“$mainText”' : mainText,
+                widget.bigQuote ? '“$mainText”' : mainText,
                 style: TextStyle(
                   fontFamily: _serif,
                   fontStyle: FontStyle.italic,
-                  fontSize: bigQuote ? 22 : 17,
-                  height: bigQuote ? 1.5 : 1.8,
+                  fontSize: widget.bigQuote ? 22 : 17,
+                  height: widget.bigQuote ? 1.5 : 1.8,
                 ),
               ),
             ),
             if (hasQuote && hasCaption) ...[
               const SizedBox(height: 8),
-              Text(caption!, style: const TextStyle(fontSize: 14, height: 1.7)),
+              Text(
+                widget.caption!,
+                style: const TextStyle(fontSize: 14, height: 1.7),
+              ),
             ],
             const SizedBox(height: 12),
             _PostActions(
-              likes: likesCount,
-              isLiked: isLiked,
-              comments: commentsCount,
-              onLikeTap: onLikeTap,
-              onCommentTap: onCommentTap,
+              likes: widget.likesCount,
+              isLiked: widget.isLiked,
+              comments: widget.commentsCount,
+              onLikeTap: widget.onLikeTap,
+              onCommentTap: widget.onCommentTap,
             ),
           ],
         ),
@@ -1545,27 +1741,30 @@ class _HujanCover extends StatelessWidget {
   }
 }
 
-// ═══════════════════════════════════════════════════════════════
 //  4. MENU TITIK TIGA + POPUP LAPORKAN
-// ═══════════════════════════════════════════════════════════════
-
 /// Tombol titik tiga di kanan atas postingan.
 /// Saat ditekan muncul menu "Laporkan"; memilihnya membuka popup alasan.
 class _PostMenuButton extends StatelessWidget {
+  final int? idPost;
   final String author;
   final String handle;
   final bool isOwner;
+  final bool isReported;
   final VoidCallback? onBlock;
   final VoidCallback? onEdit;
   final VoidCallback? onDelete;
+  final ValueChanged<String>? onReported;
 
   const _PostMenuButton({
     required this.author,
     required this.handle,
+    this.idPost,
     this.isOwner = false,
+    this.isReported = false,
     this.onBlock,
     this.onEdit,
     this.onDelete,
+    this.onReported,
   });
 
   Future<void> _onSelected(BuildContext context, String value) async {
@@ -1574,7 +1773,15 @@ class _PostMenuButton extends StatelessWidget {
     } else if (value == 'delete') {
       onDelete?.call();
     } else if (value == 'report') {
-      await showReportDialog(context, author: author);
+      if (isReported || idPost == null) return;
+      final status = await showReportDialog(
+        context,
+        idPost: idPost!,
+        author: author,
+      );
+      if (status != null) {
+        onReported?.call(status);
+      }
     } else if (value == 'block') {
       final ok = await showBlockDialog(context, author: author, handle: handle);
       if (ok == true) onBlock?.call();
@@ -1635,16 +1842,21 @@ class _PostMenuButton extends StatelessWidget {
         }
 
         return [
-          const PopupMenuItem<String>(
+          PopupMenuItem<String>(
             value: 'report',
+            enabled: !isReported,
             child: Row(
               children: [
-                Icon(Icons.flag_outlined, size: 20, color: _danger),
-                SizedBox(width: 10),
+                Icon(
+                  isReported ? Icons.flag : Icons.flag_outlined,
+                  size: 20,
+                  color: isReported ? _muted : _danger,
+                ),
+                const SizedBox(width: 10),
                 Text(
-                  'Laporkan postingan',
+                  isReported ? 'Sudah dilaporkan' : 'Laporkan postingan',
                   style: TextStyle(
-                    color: _danger,
+                    color: isReported ? _muted : _danger,
                     fontSize: 15,
                     fontWeight: FontWeight.w500,
                   ),
@@ -1832,47 +2044,59 @@ class _BlockedNotice extends StatelessWidget {
   }
 }
 
-class _ReportData {
-  final String reason;
-  final String detail;
-  const _ReportData(this.reason, this.detail);
+class _ReportResult {
+  final String message;
+  final String statusLaporan;
+  const _ReportResult(this.message, this.statusLaporan);
 }
 
-Future<void> showReportDialog(
+Future<String?> showReportDialog(
   BuildContext context, {
+  required int idPost,
   required String author,
 }) async {
-  final data = await showDialog<_ReportData>(
+  final result = await showDialog<_ReportResult>(
     context: context,
-    builder: (_) => _ReportDialog(author: author),
+    barrierDismissible: false,
+    builder: (_) => _ReportDialog(idPost: idPost, author: author),
   );
-  if (data == null || !context.mounted) return;
+  if (result == null || !context.mounted) return null;
 
-  // TODO: kirim data.reason dan data.detail ke backend
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
-    ..showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Laporan terkirim. Terima kasih telah menjaga komunitas TaleMark.',
-        ),
-      ),
-    );
+    ..showSnackBar(SnackBar(content: Text(result.message)));
+
+  return result.statusLaporan;
 }
 
 class _ReportDialog extends StatefulWidget {
+  final int idPost;
   final String author;
-  const _ReportDialog({required this.author});
+  const _ReportDialog({required this.idPost, required this.author});
 
   @override
   State<_ReportDialog> createState() => _ReportDialogState();
 }
 
 class _ReportDialogState extends State<_ReportDialog> {
+  static const int _minOtherLength = 10;
+
   int? _selected;
   final _detailCtrl = TextEditingController();
+  bool _isSubmitting = false;
+  String? _errorMessage;
 
   bool get _isOther => _selected == _reportReasons.length - 1;
+
+  // Tombol Kirim Laporan hanya menyala jika alasan dipilih, tidak sedang loading,
+  // dan khusus "Lainnya" teks minimal 10 karakter
+  bool get _canSubmit {
+    if (_isSubmitting || _selected == null) return false;
+    if (_isOther) {
+      return _detailCtrl.text.trim().length >= _minOtherLength;
+    }
+    return true;
+  }
 
   @override
   void dispose() {
@@ -1880,139 +2104,229 @@ class _ReportDialogState extends State<_ReportDialog> {
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     final i = _selected;
-    if (i == null) return;
-    Navigator.pop(
-      context,
-      _ReportData(_reportReasons[i], _detailCtrl.text.trim()),
-    );
+    if (i == null || !_canSubmit) return;
+
+    setState(() {
+      _isSubmitting = true;
+      _errorMessage = null;
+    });
+
+    try {
+      final res = await PostService.reportPost(
+        idPost: widget.idPost,
+        reason: _reportReasons[i],
+        detail: _isOther ? _detailCtrl.text.trim() : null,
+      );
+      if (!mounted) return;
+      Navigator.pop(
+        context,
+        _ReportResult(
+          res['message']?.toString() ??
+              'Postingan berhasil dilaporkan. Terima kasih telah menjaga komunitas TaleMark.',
+          res['status_laporan']?.toString() ?? 'baru',
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isSubmitting = false;
+        _errorMessage = e.toString().replaceFirst('Exception: ', '');
+      });
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    return Dialog(
-      backgroundColor: Colors.white,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 420),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 18),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  const Icon(Icons.flag_outlined, color: _danger, size: 22),
-                  const SizedBox(width: 10),
-                  const Expanded(
-                    child: Text(
-                      'Laporkan Postingan',
-                      style: TextStyle(
-                        fontFamily: _serif,
-                        fontSize: 22,
-                        fontWeight: FontWeight.w600,
+    final trimmedLen = _detailCtrl.text.trim().length;
+    final showMinHintWarning =
+        _isOther && trimmedLen > 0 && trimmedLen < _minOtherLength;
+
+    return PopScope(
+      canPop: !_isSubmitting,
+      child: Dialog(
+        backgroundColor: Colors.white,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 18),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.flag_outlined, color: _danger, size: 22),
+                    const SizedBox(width: 10),
+                    const Expanded(
+                      child: Text(
+                        'Laporkan Postingan',
+                        style: TextStyle(
+                          fontFamily: _serif,
+                          fontSize: 22,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      onPressed:
+                          _isSubmitting ? null : () => Navigator.pop(context),
+                      icon: const Icon(Icons.close, size: 22, color: _muted),
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(
+                        minWidth: 36,
+                        minHeight: 36,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Pilih alasan kamu melaporkan postingan dari ${widget.author}.',
+                  style: const TextStyle(
+                    color: _muted,
+                    fontSize: 14,
+                    height: 1.4,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                for (int i = 0; i < _reportReasons.length; i++)
+                  _ReasonTile(
+                    label: _reportReasons[i],
+                    selected: _selected == i,
+                    onTap: _isSubmitting
+                        ? () {}
+                        : () => setState(() {
+                              _selected = i;
+                              _errorMessage = null;
+                            }),
+                  ),
+                if (_isOther) ...[
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: _detailCtrl,
+                    enabled: !_isSubmitting,
+                    maxLines: 3,
+                    maxLength: 200,
+                    onChanged: (_) => setState(() => _errorMessage = null),
+                    style: const TextStyle(fontSize: 15),
+                    decoration: InputDecoration(
+                      hintText: 'Tuliskan alasan pelaporanmu di sini...',
+                      hintStyle: const TextStyle(color: _muted, fontSize: 14),
+                      helperText: 'Berikan alasan minimal 10 karakter',
+                      helperStyle: TextStyle(
+                        color: showMinHintWarning ? _danger : _muted,
+                        fontSize: 12.5,
+                      ),
+                      filled: true,
+                      fillColor: _chip,
+                      contentPadding: const EdgeInsets.all(14),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide.none,
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: const BorderSide(color: _ink, width: 1.2),
                       ),
                     ),
                   ),
-                  IconButton(
-                    onPressed: () => Navigator.pop(context),
-                    icon: const Icon(Icons.close, size: 22, color: _muted),
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(
-                      minWidth: 36,
-                      minHeight: 36,
+                ],
+                // Kotak pesan kegagalan (sudah dilaporkan / postingan hilang / tanpa koneksi)
+                if (_errorMessage != null) ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFDECEA),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Icon(
+                          Icons.error_outline,
+                          size: 18,
+                          color: _danger,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            _errorMessage!,
+                            style: const TextStyle(
+                              color: _danger,
+                              fontSize: 13,
+                              height: 1.35,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Pilih alasan kamu melaporkan postingan dari ${widget.author}.',
-                style: const TextStyle(
-                  color: _muted,
-                  fontSize: 14,
-                  height: 1.4,
-                ),
-              ),
-              const SizedBox(height: 12),
-              for (int i = 0; i < _reportReasons.length; i++)
-                _ReasonTile(
-                  label: _reportReasons[i],
-                  selected: _selected == i,
-                  onTap: () => setState(() => _selected = i),
-                ),
-              if (_isOther) ...[
-                const SizedBox(height: 8),
-                TextField(
-                  controller: _detailCtrl,
-                  maxLines: 3,
-                  maxLength: 200,
-                  style: const TextStyle(fontSize: 15),
-                  decoration: InputDecoration(
-                    hintText: 'Ceritakan singkat alasanmu (opsional)',
-                    hintStyle: const TextStyle(color: _muted, fontSize: 14),
-                    filled: true,
-                    fillColor: _chip,
-                    contentPadding: const EdgeInsets.all(14),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide.none,
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextButton(
+                        onPressed:
+                            _isSubmitting ? null : () => Navigator.pop(context),
+                        style: TextButton.styleFrom(
+                          backgroundColor: _chip,
+                          foregroundColor: _ink,
+                          minimumSize: const Size(0, 46),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          textStyle: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        child: const Text('Batal'),
+                      ),
                     ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: const BorderSide(color: _ink, width: 1.2),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: FilledButton(
+                        onPressed: _canSubmit ? _submit : null,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: _ink,
+                          foregroundColor: Colors.white,
+                          disabledBackgroundColor: const Color(0xFFD0CFCB),
+                          disabledForegroundColor: Colors.white,
+                          minimumSize: const Size(0, 46),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          textStyle: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        child: _isSubmitting
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Text('Kirim Laporan'),
+                      ),
                     ),
-                  ),
+                  ],
                 ),
               ],
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextButton(
-                      onPressed: () => Navigator.pop(context),
-                      style: TextButton.styleFrom(
-                        backgroundColor: _chip,
-                        foregroundColor: _ink,
-                        minimumSize: const Size(0, 46),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        textStyle: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      child: const Text('Batal'),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: FilledButton(
-                      onPressed: _selected == null ? null : _submit,
-                      style: FilledButton.styleFrom(
-                        backgroundColor: _ink,
-                        foregroundColor: Colors.white,
-                        disabledBackgroundColor: const Color(0xFFD0CFCB),
-                        disabledForegroundColor: Colors.white,
-                        minimumSize: const Size(0, 46),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        textStyle: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      child: const Text('Kirim Laporan'),
-                    ),
-                  ),
-                ],
-              ),
-            ],
+            ),
           ),
         ),
       ),
