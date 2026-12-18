@@ -1,6 +1,7 @@
 import 'dart:ui';
 import 'package:material_ui/material_ui.dart';
 import '../app_theme.dart';
+import '../blocked_users_page.dart';
 
 // ─────────────────────── Konstanta desain ───────────────────────
 const _kBg = Color(0xFFFAFAF8);
@@ -503,6 +504,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   subtitle: _passwordSubtitle,
                   showChevron: true,
                   onTap: _changePassword,
+                ),
+                _SettingRow(
+                  icon: Icons.block_rounded,
+                  title: 'Akun Diblokir',
+                  subtitle: 'Kelola daftar akun yang kamu blokir',
+                  showChevron: true,
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const BlockedUsersPage(),
+                      ),
+                    );
+                  },
                 ),
               ],
             ),

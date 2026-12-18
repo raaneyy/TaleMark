@@ -366,4 +366,145 @@ if (response.statusCode == 429) {
       );
     }
   }
+
+  /// mengambil daftar unggahan Feed beserta penanda apakah Feed kosong karena blokir
+  static Future<Map<String, dynamic>> getFeed() async {
+    try {
+      final headers = await _getHeaders();
+      final response = await http
+          .get(Uri.parse('$_baseUrl/posts'), headers: headers)
+          .timeout(const Duration(seconds: 15));
+
+      final data = jsonDecode(response.body);
+      if (response.statusCode == 200 && data['success'] == true) {
+        final List list = data['data'] ?? [];
+        final posts =
+            list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+        return {
+          'posts': posts,
+          'hidden_by_block': data['hidden_by_block'] == true,
+        };
+      }
+      throw Exception(data['message'] ?? 'Gagal memuat unggahan.');
+    } on SocketException {
+      throw Exception('Tidak dapat terhubung ke server ($_baseUrl).');
+    } on TimeoutException {
+      throw Exception('Koneksi ke server waktu habis (timeout).');
+    }
+  }
+
+  /// mengambil daftar akun yang sedang diblokir oleh pengguna login
+  static Future<List<Map<String, dynamic>>> getBlockedUsers() async {
+    try {
+      final headers = await _getHeaders();
+      final response = await http
+          .get(Uri.parse('$_baseUrl/blocked-users'), headers: headers)
+          .timeout(const Duration(seconds: 15));
+
+      final data = jsonDecode(response.body);
+      if (response.statusCode == 200 && data['success'] == true) {
+        final List list = data['data'] ?? [];
+        return list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      }
+      throw Exception(data['message'] ?? 'Gagal memuat daftar akun diblokir.');
+    } on SocketException {
+      throw Exception(
+        'Tidak ada koneksi internet atau tidak dapat terhubung ke server.',
+      );
+    } on TimeoutException {
+      throw Exception(
+        'Koneksi ke server waktu habis. Periksa jaringanmu lalu coba lagi.',
+      );
+    }
+  }
+
+  /// memblokir pengguna lain
+  static Future<String> blockUser(int idUser) async {
+    try {
+      final headers = await _getHeaders();
+      final response = await http
+          .post(
+            Uri.parse('$_baseUrl/users/$idUser/block'),
+            headers: headers,
+          )
+          .timeout(const Duration(seconds: 15));
+
+      final Map<String, dynamic> data;
+      try {
+        data = Map<String, dynamic>.from(jsonDecode(response.body) as Map);
+      } catch (_) {
+        throw Exception('Respons server tidak valid (${response.statusCode}).');
+      }
+
+      if ((response.statusCode == 200 || response.statusCode == 201) &&
+          data['success'] == true) {
+        return data['message']?.toString() ?? 'Pengguna berhasil diblokir.';
+      }
+
+      if (response.statusCode == 404) {
+        throw Exception(
+          data['message']?.toString() ?? 'Pengguna tidak ditemukan.',
+        );
+      }
+
+      if (response.statusCode == 422) {
+        throw Exception(
+          data['message']?.toString() ??
+              'Kamu tidak dapat memblokir akunmu sendiri.',
+        );
+      }
+
+      if (response.statusCode == 429) {
+        throw Exception('Terlalu banyak percobaan. Coba lagi sebentar lagi.');
+      }
+
+      throw Exception(data['message']?.toString() ?? 'Gagal memblokir pengguna.');
+    } on SocketException {
+      throw Exception(
+        'Tidak ada koneksi internet atau tidak dapat terhubung ke server.',
+      );
+    } on TimeoutException {
+      throw Exception(
+        'Koneksi ke server waktu habis. Periksa jaringanmu lalu coba lagi.',
+      );
+    }
+  }
+
+  /// membuka blokir pengguna
+  static Future<String> unblockUser(int idUser) async {
+    try {
+      final headers = await _getHeaders();
+      final response = await http
+          .delete(
+            Uri.parse('$_baseUrl/users/$idUser/block'),
+            headers: headers,
+          )
+          .timeout(const Duration(seconds: 15));
+
+      final Map<String, dynamic> data;
+      try {
+        data = Map<String, dynamic>.from(jsonDecode(response.body) as Map);
+      } catch (_) {
+        throw Exception('Respons server tidak valid (${response.statusCode}).');
+      }
+
+      if (response.statusCode == 200 && data['success'] == true) {
+        return data['message']?.toString() ?? 'Blokir berhasil dibuka.';
+      }
+
+      if (response.statusCode == 429) {
+        throw Exception('Terlalu banyak percobaan. Coba lagi sebentar lagi.');
+      }
+
+      throw Exception(data['message']?.toString() ?? 'Gagal membuka blokir.');
+    } on SocketException {
+      throw Exception(
+        'Tidak ada koneksi internet atau tidak dapat terhubung ke server.',
+      );
+    } on TimeoutException {
+      throw Exception(
+        'Koneksi ke server waktu habis. Periksa jaringanmu lalu coba lagi.',
+      );
+    }
+  }
 }

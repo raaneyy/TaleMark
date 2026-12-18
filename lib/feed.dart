@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'services/auth_services.dart';
 import 'services/post_service.dart';
+import 'blocked_users_page.dart';
 void main() => runApp(
   const MaterialApp(debugShowCheckedModeBanner: false, home: FeedPage()),
 );
@@ -48,8 +49,8 @@ class FeedPage extends StatefulWidget {
 }
 
 class _FeedPageState extends State<FeedPage> {
-  /// Handle akun yang diblokir (postingannya disembunyikan dari feed).
-  final Set<String> _blocked = {};
+  /// Penanda bahwa Feed kosong karena semua unggahan publik milik akun yang diblokir
+  bool _hiddenByBlock = false;
 
   /// Data unggahan asli dari backend Laravel
   List<Map<String, dynamic>> _posts = [];
@@ -62,7 +63,7 @@ class _FeedPageState extends State<FeedPage> {
     _loadPosts();
   }
 
-  // Mengambil daftar unggahan terbaru dari server
+  // Mengambil daftar unggahan terbaru dari server beserta status hidden_by_block
   Future<void> _loadPosts() async {
     setState(() {
       _isLoading = true;
@@ -70,10 +71,11 @@ class _FeedPageState extends State<FeedPage> {
     });
 
     try {
-      final data = await PostService.getPosts();
+      final result = await PostService.getFeed();
       if (!mounted) return;
       setState(() {
-        _posts = data;
+        _posts = List<Map<String, dynamic>>.from(result['posts'] as List);
+        _hiddenByBlock = result['hidden_by_block'] == true;
         _isLoading = false;
       });
     } catch (e) {
@@ -84,7 +86,6 @@ class _FeedPageState extends State<FeedPage> {
       });
     }
   }
-
   // Membuka form edit postingan diri sendiri
   Future<void> _editPost(Map<String, dynamic> post) async {
     final updated = await showShareQuoteSheet(
@@ -172,9 +173,22 @@ class _FeedPageState extends State<FeedPage> {
     }
   }
 
-  void _blockUser(String handle, String name) {
+  Future<void> _openBlockedUsers() async {
+    final changed = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => const BlockedUsersPage()),
+    );
+    if (changed == true && mounted) {
+      _loadPosts();
+    }
+  }
+
+  // Dipanggil setelah API blokir di dalam showBlockDialog berhasil
+  Future<void> _onUserBlocked(int idUser, String name) async {
     if (!mounted) return;
-    setState(() => _blocked.add(handle));
+    setState(() {
+      _posts.removeWhere((p) => (p['id_user'] as num?)?.toInt() == idUser);
+    });
+
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
@@ -182,19 +196,47 @@ class _FeedPageState extends State<FeedPage> {
           content: Text('$name diblokir'),
           action: SnackBarAction(
             label: 'Urungkan',
-            onPressed: () {
-              if (mounted) setState(() => _blocked.remove(handle));
+            onPressed: () async {
+              try {
+                await PostService.unblockUser(idUser);
+                if (!mounted) return;
+                ScaffoldMessenger.of(context)
+                  ..hideCurrentSnackBar()
+                  ..showSnackBar(
+                    SnackBar(content: Text('Blokir $name dibatalkan')),
+                  );
+                _loadPosts();
+              } catch (e) {
+                if (!mounted) return;
+                ScaffoldMessenger.of(context)
+                  ..hideCurrentSnackBar()
+                  ..showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        e.toString().replaceFirst('Exception: ', ''),
+                      ),
+                    ),
+                  );
+              }
             },
           ),
         ),
       );
+
+    // Muat ulang diam-diam agar penanda _hiddenByBlock sinkron dengan backend
+    try {
+      final result = await PostService.getFeed();
+      if (!mounted) return;
+      setState(() {
+        _posts = List<Map<String, dynamic>>.from(result['posts'] as List);
+        _hiddenByBlock = result['hidden_by_block'] == true;
+      });
+    } catch (_) {}
   }
 
   @override
   Widget build(BuildContext context) {
-    final visiblePosts = _posts
-        .where((p) => !_blocked.contains(p['author_handle']))
-        .toList();
+    
 
     return Scaffold(
       backgroundColor: _bg,
@@ -268,7 +310,9 @@ class _FeedPageState extends State<FeedPage> {
                     ),
                   ),
                 )
-              else if (visiblePosts.isEmpty)
+              else if (_posts.isEmpty && _hiddenByBlock)
+                _BlockedNotice(onManageBlocked: _openBlockedUsers)
+              else if (_posts.isEmpty)
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Container(
@@ -300,9 +344,10 @@ class _FeedPageState extends State<FeedPage> {
                   ),
                 )
               else
-                for (final post in visiblePosts) ...[
+                for (final post in _posts) ...[
                   _QuotePostCard(
                     idPost: (post['id_post'] as num).toInt(),
+                    idUser: (post['id_user'] as num).toInt(),
                     name: post['author_name']?.toString() ?? 'Pengguna',
                     handle: post['author_handle']?.toString() ?? '@reader',
                     time: (post['time_ago'] ?? post['created_at'] ?? '')
@@ -317,9 +362,9 @@ class _FeedPageState extends State<FeedPage> {
                     quote: post['isi_kutipan']?.toString(),
                     commentsCount: (post['comments_count'] as num?)?.toInt() ?? 0,
                     avatarColors: const [Color(0xFF5B3A29), Color(0xFFB08968)],
-                    onBlock: () => _blockUser(
-                      post['author_handle']?.toString() ?? '@reader',
-                      post['author_name']?.toString() ?? 'Pengguna',
+                    onBlock: () => _onUserBlocked(
+                    (post['id_user'] as num).toInt(),
+                    post['author_name']?.toString() ?? 'Pengguna',
                     ),
                     onEdit: () => _editPost(post),
                     onDelete: () => _deletePost(post),
@@ -940,6 +985,7 @@ String _reportStatusLabel(String? status) {
 
 class _QuotePostCard extends StatefulWidget {
   final int? idPost;
+  final int? idUser;
   final String name, handle, time;
   final String? caption;
   final String? postStatus;
@@ -970,6 +1016,7 @@ class _QuotePostCard extends StatefulWidget {
     required this.time,
     required this.avatarColors,
     this.idPost,
+    this.idUser,
     this.caption,
     this.postStatus,
     this.isOwner = false,
@@ -1260,6 +1307,7 @@ class _QuotePostCardState extends State<_QuotePostCard> {
                 ),
                 _PostMenuButton(
                   idPost: widget.idPost,
+                  idUser: widget.idUser,
                   author: widget.name,
                   handle: widget.handle,
                   isOwner: widget.isOwner,
@@ -1746,6 +1794,7 @@ class _HujanCover extends StatelessWidget {
 /// Saat ditekan muncul menu "Laporkan"; memilihnya membuka popup alasan.
 class _PostMenuButton extends StatelessWidget {
   final int? idPost;
+  final int? idUser;
   final String author;
   final String handle;
   final bool isOwner;
@@ -1759,6 +1808,7 @@ class _PostMenuButton extends StatelessWidget {
     required this.author,
     required this.handle,
     this.idPost,
+    this.idUser,
     this.isOwner = false,
     this.isReported = false,
     this.onBlock,
@@ -1783,7 +1833,13 @@ class _PostMenuButton extends StatelessWidget {
         onReported?.call(status);
       }
     } else if (value == 'block') {
-      final ok = await showBlockDialog(context, author: author, handle: handle);
+      if (idUser == null) return;
+      final ok = await showBlockDialog(
+        context,
+        idUser: idUser!,
+        author: author,
+        handle: handle,
+      );
       if (ok == true) onBlock?.call();
     }
   }
@@ -1892,117 +1948,206 @@ class _PostMenuButton extends StatelessWidget {
   }
 }
 
-/// Dialog konfirmasi blokir akun. Mengembalikan true jika pengguna menekan "Blokir".
+/// Dialog konfirmasi blokir akun. Panggilan API blokir dipusatkan di sini
+/// dan mengembalikan true jika blokir berhasil tersimpan di backend.
 Future<bool?> showBlockDialog(
   BuildContext context, {
+  required int idUser,
   required String author,
   required String handle,
 }) {
   return showDialog<bool>(
     context: context,
-    builder: (ctx) => Dialog(
-      backgroundColor: Colors.white,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 400),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(22, 24, 22, 18),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(
-                child: Container(
-                  width: 52,
-                  height: 52,
-                  decoration: const BoxDecoration(
-                    color: Color(0xFFFDECEA),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(Icons.block, color: _danger, size: 26),
-                ),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'Blokir $author?',
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontFamily: _serif,
-                  fontSize: 22,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Postingan $handle tidak akan muncul lagi di feed-mu, dan akun ini '
-                'tidak bisa melihat profil maupun berinteraksi dengan kutipanmu.',
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: _muted,
-                  fontSize: 14,
-                  height: 1.5,
-                ),
-              ),
-              const SizedBox(height: 20),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextButton(
-                      onPressed: () => Navigator.pop(ctx, false),
-                      style: TextButton.styleFrom(
-                        backgroundColor: _chip,
-                        foregroundColor: _ink,
-                        minimumSize: const Size(0, 46),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        textStyle: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      child: const Text('Batal'),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: FilledButton(
-                      onPressed: () => Navigator.pop(ctx, true),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: _danger,
-                        foregroundColor: Colors.white,
-                        minimumSize: const Size(0, 46),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        textStyle: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      child: const Text('Blokir'),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
+    barrierDismissible: false,
+    builder: (_) => _BlockDialog(
+      idUser: idUser,
+      author: author,
+      handle: handle,
     ),
   );
 }
 
-/// Ditampilkan di feed saat semua akun yang ada sudah diblokir.
+class _BlockDialog extends StatefulWidget {
+  final int idUser;
+  final String author;
+  final String handle;
+
+  const _BlockDialog({
+    required this.idUser,
+    required this.author,
+    required this.handle,
+  });
+
+  @override
+  State<_BlockDialog> createState() => _BlockDialogState();
+}
+
+class _BlockDialogState extends State<_BlockDialog> {
+  bool _isSubmitting = false;
+  String? _errorMessage;
+
+  Future<void> _submit() async {
+    if (_isSubmitting) return;
+    setState(() {
+      _isSubmitting = true;
+      _errorMessage = null;
+    });
+
+    try {
+      await PostService.blockUser(widget.idUser);
+      if (!mounted) return;
+      Navigator.pop(context, true);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isSubmitting = false;
+        _errorMessage = e.toString().replaceFirst('Exception: ', '');
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: !_isSubmitting,
+      child: Dialog(
+        backgroundColor: Colors.white,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 400),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(22, 24, 22, 18),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 52,
+                    height: 52,
+                    decoration: const BoxDecoration(
+                      color: Color(0xFFFDECEA),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(Icons.block, color: _danger, size: 26),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  'Blokir ${widget.author}?',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontFamily: _serif,
+                    fontSize: 22,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Postingan ${widget.handle} tidak akan muncul lagi di feed-mu, dan akun ini '
+                  'tidak bisa melihat profil maupun berinteraksi dengan kutipanmu.',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: _muted,
+                    fontSize: 14,
+                    height: 1.5,
+                  ),
+                ),
+                if (_errorMessage != null) ...[
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFDECEA),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      _errorMessage!,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: _danger,
+                        fontSize: 13,
+                        height: 1.35,
+                      ),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 20),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextButton(
+                        onPressed: _isSubmitting
+                            ? null
+                            : () => Navigator.pop(context, false),
+                        style: TextButton.styleFrom(
+                          backgroundColor: _chip,
+                          foregroundColor: _ink,
+                          minimumSize: const Size(0, 46),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          textStyle: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        child: const Text('Batal'),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: FilledButton(
+                        onPressed: _isSubmitting ? null : _submit,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: _danger,
+                          foregroundColor: Colors.white,
+                          disabledBackgroundColor: _danger.withAlpha(150),
+                          minimumSize: const Size(0, 46),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          textStyle: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        child: _isSubmitting
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Text('Blokir'),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Ditampilkan di feed saat semua unggahan publik berasal dari akun yang diblokir.
 class _BlockedNotice extends StatelessWidget {
-  final VoidCallback onReset;
-  const _BlockedNotice({required this.onReset});
+  final VoidCallback onManageBlocked;
+  const _BlockedNotice({required this.onManageBlocked});
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+      padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Container(
         padding: const EdgeInsets.all(24),
         decoration: BoxDecoration(
@@ -2030,10 +2175,20 @@ class _BlockedNotice extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             TextButton(
-              onPressed: onReset,
-              style: TextButton.styleFrom(foregroundColor: _ink),
+              onPressed: onManageBlocked,
+              style: TextButton.styleFrom(
+                backgroundColor: _chip,
+                foregroundColor: _ink,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 10,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
               child: const Text(
-                'Buka blokir semua',
+                'Kelola Akun Diblokir',
                 style: TextStyle(fontWeight: FontWeight.w600),
               ),
             ),
@@ -3112,12 +3267,17 @@ class _CommentsSheetState extends State<_CommentsSheet> {
             c['likes_count'] = res['likes_count'];
           } else if (c['replies'] is List) {
             final list = c['replies'] as List;
-            if (replyIndex >= 0 && replyIndex < list.length) {
-              final r = Map<String, dynamic>.from(list[replyIndex] as Map);
-              r['is_liked'] = res['liked'];
-              r['likes_count'] = res['likes_count'];
-              list[replyIndex] = r;
-            }
+            final pos = list.indexWhere(
+            (item) =>
+                item is Map &&
+                (item['reply_index'] as num?)?.toInt() == replyIndex,
+          );
+          if (pos != -1) {
+            final r = Map<String, dynamic>.from(list[pos] as Map);
+            r['is_liked'] = res['liked'];
+            r['likes_count'] = res['likes_count'];
+            list[pos] = r;
+          }
           }
           break;
         }
