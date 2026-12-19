@@ -152,8 +152,8 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
       widget.onFavoriteChanged?.call(_isFavorite);
       _snack(
         _isFavorite
-            ? 'Ditandai sebagai favorit (mode pratinjau)'
-            : 'Dihapus dari favorit (mode pratinjau)',
+            ? 'Ditandai sebagai favorit'
+            : 'Dihapus dari favorit',
       );
       return;
     }
@@ -352,6 +352,8 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                   const SizedBox(height: 12),
                   _buildProgressCard(),
                 ],
+                const SizedBox(height: 16),
+                _buildOverview(),
                 const SizedBox(height: 16),
                 _buildVerdict(),
                 const SizedBox(height: 16),
