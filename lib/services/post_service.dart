@@ -43,65 +43,187 @@ class PostService {
   }
 
   /// nambahin postingan baru ke Laravel
+  /// membuat unggahan baru (opsional disertai buku terkait dari sumber resmi)
   static Future<String> createPost({
     required String caption,
     String postStatus = 'public',
-    int? idKutipan,
+    int? libraryBookId,
+    int? idBuku,
+    String? bookSource,
+    String? bookTitle,
+    String? bookAuthor,
+    String? bookCoverUrl,
+    String? bookYear,
+    String? bookPage,
+    String? bookGenre,
+    int? bookTotalPages,
+    String? bookIsbn,
   }) async {
     try {
       final headers = await _getHeaders();
+      final body = <String, dynamic>{
+        'caption': caption,
+        'post_status': postStatus,
+      };
+      if (libraryBookId != null) body['library_book_id'] = libraryBookId;
+      if (idBuku != null) body['id_buku'] = idBuku;
+      if (bookSource != null && bookSource.trim().isNotEmpty) {
+        body['book_source'] = bookSource.trim();
+      }
+      if (bookTitle != null && bookTitle.trim().isNotEmpty) {
+        body['book_title'] = bookTitle.trim();
+      }
+      if (bookAuthor != null && bookAuthor.trim().isNotEmpty) {
+        body['book_author'] = bookAuthor.trim();
+      }
+      if (bookCoverUrl != null && bookCoverUrl.trim().isNotEmpty) {
+        body['book_cover_url'] = bookCoverUrl.trim();
+      }
+      if (bookYear != null && bookYear.trim().isNotEmpty) {
+        body['book_year'] = bookYear.trim();
+      }
+      if (bookPage != null && bookPage.trim().isNotEmpty) {
+        body['book_page'] = bookPage.trim();
+      }
+      if (bookGenre != null && bookGenre.trim().isNotEmpty) {
+        body['book_genre'] = bookGenre.trim();
+      }
+      if (bookTotalPages != null && bookTotalPages > 0) {
+        body['book_total_pages'] = bookTotalPages;
+      }
+      if (bookIsbn != null && bookIsbn.trim().isNotEmpty) {
+        body['book_isbn'] = bookIsbn.trim();
+      }
+
       final response = await http
           .post(
             Uri.parse('$_baseUrl/posts'),
-            headers: headers,
-            body: jsonEncode({
-              'caption': caption,
-              'post_status': postStatus,
-              if (idKutipan != null) 'id_kutipan': idKutipan,
-            }),
+            headers: {...headers, 'Content-Type': 'application/json'},
+            body: jsonEncode(body),
           )
           .timeout(const Duration(seconds: 15));
 
-      final data = jsonDecode(response.body);
-      if (response.statusCode == 201 && data['success'] == true) {
+      final Map<String, dynamic> data;
+      try {
+        data = Map<String, dynamic>.from(jsonDecode(response.body) as Map);
+      } catch (_) {
+        throw Exception('Respons server tidak valid (${response.statusCode}).');
+      }
+
+      if ((response.statusCode == 200 || response.statusCode == 201) &&
+          data['success'] == true) {
         return data['message']?.toString() ?? 'Unggahan berhasil dibagikan!';
       }
-      throw Exception(data['message'] ?? 'Gagal membuat unggahan.');
+
+      throw Exception(
+        data['message']?.toString() ?? 'Gagal membagikan unggahan.',
+      );
     } on SocketException {
-      throw Exception('Tidak dapat terhubung ke server ($_baseUrl).');
+      throw Exception(
+        'Tidak ada koneksi internet atau tidak dapat terhubung ke server.',
+      );
     } on TimeoutException {
-      throw Exception('Koneksi ke server waktu habis (timeout).');
+      throw Exception(
+        'Koneksi ke server waktu habis. Periksa jaringanmu lalu coba lagi.',
+      );
     }
   }
 
   /// ngubah postingan diri sendiri
+  /// mengubah unggahan milik sendiri (termasuk mengganti atau melepas buku terkait)
   static Future<String> updatePost({
     required int idPost,
     required String caption,
-    required String postStatus,
+    String postStatus = 'public',
+    bool clearBook = false,
+    int? libraryBookId,
+    int? idBuku,
+    String? bookSource,
+    String? bookTitle,
+    String? bookAuthor,
+    String? bookCoverUrl,
+    String? bookYear,
+    String? bookPage,
+    String? bookGenre,
+    int? bookTotalPages,
+    String? bookIsbn,
   }) async {
     try {
       final headers = await _getHeaders();
+      final body = <String, dynamic>{
+        'caption': caption,
+        'post_status': postStatus,
+      };
+
+      final hasNewBook = (bookSource != null && bookSource.trim().isNotEmpty) ||
+          libraryBookId != null ||
+          idBuku != null ||
+          (bookTitle != null && bookTitle.trim().isNotEmpty);
+
+      if (clearBook) {
+        body['clear_book'] = true;
+      } else if (hasNewBook) {
+        if (libraryBookId != null) body['library_book_id'] = libraryBookId;
+        if (idBuku != null) body['id_buku'] = idBuku;
+        if (bookSource != null && bookSource.trim().isNotEmpty) {
+          body['book_source'] = bookSource.trim();
+        }
+        if (bookTitle != null && bookTitle.trim().isNotEmpty) {
+          body['book_title'] = bookTitle.trim();
+        }
+        if (bookAuthor != null && bookAuthor.trim().isNotEmpty) {
+          body['book_author'] = bookAuthor.trim();
+        }
+        if (bookCoverUrl != null && bookCoverUrl.trim().isNotEmpty) {
+          body['book_cover_url'] = bookCoverUrl.trim();
+        }
+        if (bookYear != null && bookYear.trim().isNotEmpty) {
+          body['book_year'] = bookYear.trim();
+        }
+        if (bookPage != null && bookPage.trim().isNotEmpty) {
+          body['book_page'] = bookPage.trim();
+        }
+        if (bookGenre != null && bookGenre.trim().isNotEmpty) {
+          body['book_genre'] = bookGenre.trim();
+        }
+        if (bookTotalPages != null && bookTotalPages > 0) {
+          body['book_total_pages'] = bookTotalPages;
+        }
+        if (bookIsbn != null && bookIsbn.trim().isNotEmpty) {
+          body['book_isbn'] = bookIsbn.trim();
+        }
+      }
+
       final response = await http
           .put(
             Uri.parse('$_baseUrl/posts/$idPost'),
-            headers: headers,
-            body: jsonEncode({
-              'caption': caption,
-              'post_status': postStatus,
-            }),
+            headers: {...headers, 'Content-Type': 'application/json'},
+            body: jsonEncode(body),
           )
           .timeout(const Duration(seconds: 15));
 
-      final data = jsonDecode(response.body);
+      final Map<String, dynamic> data;
+      try {
+        data = Map<String, dynamic>.from(jsonDecode(response.body) as Map);
+      } catch (_) {
+        throw Exception('Respons server tidak valid (${response.statusCode}).');
+      }
+
       if (response.statusCode == 200 && data['success'] == true) {
         return data['message']?.toString() ?? 'Unggahan berhasil diperbarui!';
       }
-      throw Exception(data['message'] ?? 'Gagal memperbarui unggahan.');
+
+      throw Exception(
+        data['message']?.toString() ?? 'Gagal memperbarui unggahan.',
+      );
     } on SocketException {
-      throw Exception('Tidak dapat terhubung ke server ($_baseUrl).');
+      throw Exception(
+        'Tidak ada koneksi internet atau tidak dapat terhubung ke server.',
+      );
     } on TimeoutException {
-      throw Exception('Koneksi ke server waktu habis (timeout).');
+      throw Exception(
+        'Koneksi ke server waktu habis. Periksa jaringanmu lalu coba lagi.',
+      );
     }
   }
 
@@ -866,6 +988,182 @@ if (response.statusCode == 429) {
 
       throw Exception(
         data['message']?.toString() ?? 'Gagal memuat daftar pengguna.',
+      );
+    } on SocketException {
+      throw Exception(
+        'Tidak ada koneksi internet atau tidak dapat terhubung ke server.',
+      );
+    } on TimeoutException {
+      throw Exception(
+        'Koneksi ke server waktu habis. Periksa jaringanmu lalu coba lagi.',
+      );
+    }
+  }
+
+  /// toggle simpan / batal simpan kutipan ke database
+  static Future<Map<String, dynamic>> togglePostSave(
+    int idPost,
+  ) async {
+    try {
+      final headers = await _getHeaders();
+      final response = await http
+          .post(
+            Uri.parse('$_baseUrl/posts/$idPost/save'),
+            headers: headers,
+          )
+          .timeout(const Duration(seconds: 15));
+
+      final Map<String, dynamic> data;
+      try {
+        data = Map<String, dynamic>.from(jsonDecode(response.body) as Map);
+      } catch (_) {
+        throw Exception('Respons server tidak valid (${response.statusCode}).');
+      }
+
+      if (response.statusCode == 200 && data['success'] == true) {
+        return {
+          'saved': data['saved'] == true,
+          'message': data['message']?.toString() ??
+              (data['saved'] == true
+                  ? 'Kutipan berhasil disimpan.'
+                  : 'Kutipan dihapus dari tersimpan.'),
+        };
+      }
+
+      if (response.statusCode == 404) {
+        throw Exception(
+          data['message']?.toString() ??
+              'Konten atau pengguna tidak tersedia.',
+        );
+      }
+
+      if (response.statusCode == 429) {
+        throw Exception('Terlalu banyak percobaan. Coba lagi sebentar lagi.');
+      }
+
+      throw Exception(
+        data['message']?.toString() ?? 'Gagal memperbarui status simpan.',
+      );
+    } on SocketException {
+      throw Exception(
+        'Tidak ada koneksi internet atau tidak dapat terhubung ke server.',
+      );
+    } on TimeoutException {
+      throw Exception(
+        'Koneksi ke server waktu habis. Periksa jaringanmu lalu coba lagi.',
+      );
+    }
+  }
+
+  /// mengambil daftar kutipan yang disimpan oleh pengguna login
+  static Future<List<Map<String, dynamic>>>
+  getSavedPosts() async {
+    try {
+      final headers = await _getHeaders();
+      final response = await http
+          .get(
+            Uri.parse('$_baseUrl/saved-posts'),
+            headers: headers,
+          )
+          .timeout(const Duration(seconds: 15));
+
+      final Map<String, dynamic> data;
+      try {
+        data = Map<String, dynamic>.from(jsonDecode(response.body) as Map);
+      } catch (_) {
+        throw Exception('Respons server tidak valid (${response.statusCode}).');
+      }
+
+      if (response.statusCode == 200 && data['success'] == true) {
+        final List list = data['data'] ?? [];
+        return list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      }
+
+      if (response.statusCode == 429) {
+        throw Exception('Terlalu banyak percobaan. Coba lagi sebentar lagi.');
+      }
+
+      throw Exception(
+        data['message']?.toString() ?? 'Gagal memuat daftar kutipan tersimpan.',
+      );
+    } on SocketException {
+      throw Exception(
+        'Tidak ada koneksi internet atau tidak dapat terhubung ke server.',
+      );
+    } on TimeoutException {
+      throw Exception(
+        'Koneksi ke server waktu habis. Periksa jaringanmu lalu coba lagi.',
+      );
+    }
+  }
+
+  /// mengambil daftar buku Library milik pengguna login untuk pemilih Buku Terkait
+  static Future<List<Map<String, dynamic>>>
+  getMyLibraryBooks() async {
+    try {
+      final headers = await _getHeaders();
+      final response = await http
+          .get(
+            Uri.parse('$_baseUrl/posts/my-books'),
+            headers: headers,
+          )
+          .timeout(const Duration(seconds: 15));
+
+      final Map<String, dynamic> data;
+      try {
+        data = Map<String, dynamic>.from(jsonDecode(response.body) as Map);
+      } catch (_) {
+        throw Exception('Respons server tidak valid (${response.statusCode}).');
+      }
+
+      if (response.statusCode == 200 && data['success'] == true) {
+        final List list = data['data'] ?? [];
+        return list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      }
+
+      throw Exception(
+        data['message']?.toString() ?? 'Gagal memuat daftar buku Library.',
+      );
+    } on SocketException {
+      throw Exception(
+        'Tidak ada koneksi internet atau tidak dapat terhubung ke server.',
+      );
+    } on TimeoutException {
+      throw Exception(
+        'Koneksi ke server waktu habis. Periksa jaringanmu lalu coba lagi.',
+      );
+    }
+  }
+
+  /// mengambil daftar buku resmi dari tabel buku yang sudah disetujui Admin
+  static Future<List<Map<String, dynamic>>>
+  getCatalogBooks({String? search}) async {
+    try {
+      final headers = await _getHeaders();
+      final baseUri = Uri.parse('$_baseUrl/posts/catalog-books');
+      final q = search?.trim() ?? '';
+      final uri = q.isEmpty
+          ? baseUri
+          : baseUri.replace(queryParameters: {'search': q});
+
+      final response = await http
+          .get(uri, headers: headers)
+          .timeout(const Duration(seconds: 15));
+
+      final Map<String, dynamic> data;
+      try {
+        data = Map<String, dynamic>.from(jsonDecode(response.body) as Map);
+      } catch (_) {
+        throw Exception('Respons server tidak valid (${response.statusCode}).');
+      }
+
+      if (response.statusCode == 200 && data['success'] == true) {
+        final List list = data['data'] ?? [];
+        return list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      }
+
+      throw Exception(
+        data['message']?.toString() ?? 'Gagal memuat katalog buku resmi.',
       );
     } on SocketException {
       throw Exception(

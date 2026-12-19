@@ -157,6 +157,7 @@ class _FeedSearchPageState extends State<FeedSearchPage> {
 
   final Set<int> _togglingFollowIds = {};
   final Set<int> _togglingLikeIds = {};
+  final Set<int> _togglingSaveIds = {};
 
   @override
   void initState() {
@@ -310,6 +311,19 @@ class _FeedSearchPageState extends State<FeedSearchPage> {
       idPost: (post['id_post'] as num).toInt(),
       initialCaption: post['caption']?.toString() ?? '',
       initialStatus: post['post_status']?.toString() ?? 'public',
+      initialUserName: post['author_name']?.toString(),
+      initialUserHandle: post['author_handle']?.toString(),
+      initialLibraryBookId: (post['library_book_id'] as num?)?.toInt(),
+      initialBookTitle: post['book_name']?.toString(),
+      initialBookAuthor: post['book_author']?.toString(),
+      initialBookCoverUrl: post['book_cover_url']?.toString(),
+      initialBookYear: post['book_year']?.toString(),
+      initialBookPage: post['book_page']?.toString(),
+      initialIdBuku: (post['id_buku'] as num?)?.toInt(),
+      initialBookSource: post['book_source']?.toString(),
+      initialBookGenre: post['book_genre']?.toString(),
+      initialBookTotalPages: (post['book_total_pages'] as num?)?.toInt(),
+      initialBookIsbn: post['book_isbn']?.toString(),
     );
     if (updated == true && _activeQuery.length >= 2) {
       await _performSearch(_activeQuery);
@@ -390,6 +404,35 @@ class _FeedSearchPageState extends State<FeedSearchPage> {
         );
     } finally {
       _togglingLikeIds.remove(idPost);
+    }
+  }
+
+Future<void> _togglePostSave(_ProfileJson post) async {
+    final idPost = (post['id_post'] as num).toInt();
+    if (_togglingSaveIds.contains(idPost)) return;
+    _togglingSaveIds.add(idPost);
+
+    try {
+      final res = await PostService.togglePostSave(idPost);
+      if (!mounted) return;
+      setState(() {
+        post['is_saved'] = res['saved'] == true;
+      });
+      final msg = res['message']?.toString();
+      if (msg != null && msg.isNotEmpty) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text(msg)));
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
+        );
+    } finally {
+      _togglingSaveIds.remove(idPost);
     }
   }
 
@@ -558,6 +601,13 @@ class _FeedSearchPageState extends State<FeedSearchPage> {
           showBookBox: post['book_name'] != null,
           bookName: post['book_name']?.toString(),
           bookAuthor: post['book_author']?.toString(),
+          bookCoverUrl: post['book_cover_url']?.toString(),
+          bookYear: post['book_year']?.toString(),
+          bookPage: post['book_page']?.toString(),
+          onBookTap: () async {
+            await _openRelatedBookDetail(context, post);
+            if (mounted) _performSearch(_searchCtrl.text);
+          },
           quote: post['isi_kutipan']?.toString(),
           commentsCount: (post['comments_count'] as num?)?.toInt() ?? 0,
           likesCount: (post['likes_count'] as num?)?.toInt() ?? 0,
@@ -572,6 +622,18 @@ class _FeedSearchPageState extends State<FeedSearchPage> {
           onDelete: () => _deletePost(post),
           onCommentTap: () => _openComments(post),
           onLikeTap: () => _togglePostLike(post),
+          isSaved: post['is_saved'] == true,
+          onSaveTap: () => _togglePostSave(post),
+          onShareTap: () => _sharePostToWhatsApp(
+            context,
+            name: authorName,
+            handle: post['author_handle']?.toString() ?? '@reader',
+            caption: post['caption']?.toString(),
+            quote: post['isi_kutipan']?.toString(),
+            bookName: post['book_name']?.toString(),
+            bookAuthor: post['book_author']?.toString(),
+            bookPage: post['book_page']?.toString(),
+          ),
           onReported: (status) {
             setState(() {
               post['is_reported'] = true;

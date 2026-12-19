@@ -25,6 +25,11 @@ class _ProfilePageState extends State<ProfilePage> {
   int _selectedTab = 0;
   bool _isTogglingFollow = false;
   final Set<int> _togglingLikeIds = {};
+  final Set<int> _togglingSaveIds = {};
+  List<_ProfileJson> _savedPosts = [];
+  bool _savedLoaded = false;
+  bool _savedLoading = false;
+  String? _savedError;
 
   @override
   void initState() {
@@ -69,7 +74,18 @@ class _ProfilePageState extends State<ProfilePage> {
             ? rawReviews.map((e) => _ProfileJson.from(e as Map)).toList()
             : [];
         _isLoading = false;
+        final isSelfProfile = _profile?['is_self'] == true;
+        if (!isSelfProfile && _selectedTab == 3) {
+          _selectedTab = 0;
+        }
+        if (!isSelfProfile || _selectedTab != 3) {
+          _savedLoaded = false;
+        }
       });
+
+      if (_profile?['is_self'] == true && _selectedTab == 3) {
+        await _loadSavedPosts();
+      }
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -205,6 +221,19 @@ Future<void> _openFollowList(int initialTab) async {
       idPost: (post['id_post'] as num).toInt(),
       initialCaption: post['caption']?.toString() ?? '',
       initialStatus: post['post_status']?.toString() ?? 'public',
+      initialUserName: post['author_name']?.toString(),
+      initialUserHandle: post['author_handle']?.toString(),
+      initialLibraryBookId: (post['library_book_id'] as num?)?.toInt(),
+      initialBookTitle: post['book_name']?.toString(),
+      initialBookAuthor: post['book_author']?.toString(),
+      initialBookCoverUrl: post['book_cover_url']?.toString(),
+      initialBookYear: post['book_year']?.toString(),
+      initialBookPage: post['book_page']?.toString(),
+      initialIdBuku: (post['id_buku'] as num?)?.toInt(),
+      initialBookSource: post['book_source']?.toString(),
+      initialBookGenre: post['book_genre']?.toString(),
+      initialBookTotalPages: (post['book_total_pages'] as num?)?.toInt(),
+      initialBookIsbn: post['book_isbn']?.toString(),
     );
     if (updated == true) {
       _loadProfile();
@@ -284,6 +313,86 @@ Future<void> _openFollowList(int initialTab) async {
     } finally {
       _togglingLikeIds.remove(idPost);
     }
+  }
+
+  Future<void> _loadSavedPosts() async {
+    if (_profile?['is_self'] != true) return;
+    setState(() {
+      _savedLoading = true;
+      _savedError = null;
+    });
+
+    try {
+      final list = await PostService.getSavedPosts();
+      if (!mounted) return;
+      setState(() {
+        _savedPosts = list;
+        _savedLoaded = true;
+        _savedLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _savedError = e.toString().replaceFirst('Exception: ', '');
+        _savedLoading = false;
+      });
+    }
+  }
+
+  Future<void> _togglePostSave(_ProfileJson post) async {
+    final idPost = (post['id_post'] as num).toInt();
+    if (_togglingSaveIds.contains(idPost)) return;
+    _togglingSaveIds.add(idPost);
+
+    try {
+      final res = await PostService.togglePostSave(idPost);
+      if (!mounted) return;
+      final saved = res['saved'] == true;
+      setState(() {
+        post['is_saved'] = saved;
+        for (final item in _posts) {
+          if ((item['id_post'] as num).toInt() == idPost) {
+            item['is_saved'] = saved;
+          }
+        }
+        if (!saved) {
+          _savedPosts.removeWhere(
+            (item) => (item['id_post'] as num).toInt() == idPost,
+          );
+        } else {
+          _savedLoaded = false;
+        }
+      });
+
+      final msg = res['message']?.toString();
+      if (msg != null && msg.isNotEmpty) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text(msg)));
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
+        );
+    } finally {
+      _togglingSaveIds.remove(idPost);
+    }
+  }
+
+  Future<void> _openProfileFromSaved(int targetId, String name) async {
+    final blocked = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => ProfilePage(idUser: targetId)),
+    );
+    if (!mounted) return;
+    if (blocked == true) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text('$name diblokir')));
+    }
+    await _loadProfile();
   }
 
   String _formatCount(int n) {
@@ -621,8 +730,20 @@ Future<void> _openFollowList(int initialTab) async {
           _TabChips(
             compact: true,
             selectedIndex: _selectedTab,
-            onSelected: (i) => setState(() => _selectedTab = i),
-            labels: const ['Semua Feed', 'Catatan & Kutipan', 'Ulasan Buku'],
+            onSelected: (i) {
+              setState(() => _selectedTab = i);
+              if (i == 3 && isSelf && !_savedLoaded && !_savedLoading) {
+                _loadSavedPosts();
+              }
+            },
+            labels: isSelf
+                ? const [
+                    'Semua Feed',
+                    'Catatan & Kutipan',
+                    'Ulasan Buku',
+                    'Tersimpan',
+                  ]
+                : const ['Semua Feed', 'Catatan & Kutipan', 'Ulasan Buku'],
           ),
           const SizedBox(height: 12),
           ..._buildTabContent(),
@@ -632,6 +753,68 @@ Future<void> _openFollowList(int initialTab) async {
   }
 
   List<Widget> _buildTabContent() {
+    final isSelf = _profile?['is_self'] == true;
+
+    // Tab 3: Tersimpan (khusus profil sendiri)
+    if (_selectedTab == 3 && isSelf) {
+      if (_savedLoading) {
+        return const [
+          Padding(
+            padding: EdgeInsets.all(32),
+            child: Center(child: CircularProgressIndicator(color: _ink)),
+          ),
+        ];
+      }
+
+      if (_savedError != null) {
+        return [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Container(
+              padding: const EdgeInsets.all(24),
+              decoration: BoxDecoration(
+                color: _card,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Column(
+                children: [
+                  Text(
+                    _savedError!,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: _muted, fontSize: 14),
+                  ),
+                  const SizedBox(height: 12),
+                  FilledButton(
+                    onPressed: _loadSavedPosts,
+                    style: FilledButton.styleFrom(backgroundColor: _ink),
+                    child: const Text('Coba Lagi'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ];
+      }
+
+      if (_savedPosts.isEmpty) {
+        return [
+          _buildEmptyTabCard(
+            icon: Icons.bookmark_border,
+            title: 'Belum ada kutipan tersimpan',
+            subtitle:
+                'Ketuk "+ Simpan Kutipan" pada postingan di Feed untuk menyimpannya di sini.',
+          ),
+        ];
+      }
+
+      return [
+        for (final post in _savedPosts) ...[
+          _buildProfilePostCard(post, fromSavedTab: true),
+          const SizedBox(height: 16),
+        ],
+      ];
+    }
+
     // Tab 2: Ulasan Buku
     if (_selectedTab == 2) {
       if (_reviews.isEmpty) {
@@ -677,43 +860,87 @@ Future<void> _openFollowList(int initialTab) async {
 
     return [
       for (final post in filteredPosts) ...[
-        _QuotePostCard(
-          idPost: (post['id_post'] as num).toInt(),
-          idUser: (post['id_user'] as num).toInt(),
-          name: post['author_name']?.toString() ?? 'Pengguna',
-          handle: post['author_handle']?.toString() ?? '@reader',
-          time: (post['time_ago'] ?? post['created_at'] ?? '')
-              .toString()
-              .toUpperCase(),
-          caption: post['caption']?.toString() ?? '',
-          postStatus: post['post_status']?.toString() ?? 'public',
-          isOwner: post['is_owner'] == true,
-          showBookBox: post['book_name'] != null,
-          bookName: post['book_name']?.toString(),
-          bookAuthor: post['book_author']?.toString(),
-          quote: post['isi_kutipan']?.toString(),
-          commentsCount: (post['comments_count'] as num?)?.toInt() ?? 0,
-          likesCount: (post['likes_count'] as num?)?.toInt() ?? 0,
-          isLiked: post['is_liked'] == true,
-          isReported: post['is_reported'] == true,
-          reportStatus: post['report_status']?.toString(),
-          linkToProfile: false,
-          avatarColors: const [Color(0xFF5B3A29), Color(0xFFB08968)],
-          onBlock: () => Navigator.of(context).pop(true),
-          onEdit: () => _editPost(post),
-          onDelete: () => _deletePost(post),
-          onCommentTap: () => _openComments(post),
-          onLikeTap: () => _togglePostLike(post),
-          onReported: (status) {
-            setState(() {
-              post['is_reported'] = true;
-              post['report_status'] = status;
-            });
-          },
-        ),
+        _buildProfilePostCard(post, fromSavedTab: false),
         const SizedBox(height: 16),
       ],
     ];
+  }
+
+  Widget _buildProfilePostCard(
+    _ProfileJson post, {
+    required bool fromSavedTab,
+  }) {
+    final postUserId = (post['id_user'] as num).toInt();
+    final authorName = post['author_name']?.toString() ?? 'Pengguna';
+    final canOpenAuthorProfile = fromSavedTab && postUserId != widget.idUser;
+
+    return _QuotePostCard(
+      idPost: (post['id_post'] as num).toInt(),
+      idUser: postUserId,
+      name: authorName,
+      handle: post['author_handle']?.toString() ?? '@reader',
+      time: (post['time_ago'] ?? post['created_at'] ?? '')
+          .toString()
+          .toUpperCase(),
+      caption: post['caption']?.toString() ?? '',
+      postStatus: post['post_status']?.toString() ?? 'public',
+      isOwner: post['is_owner'] == true,
+      showBookBox: post['book_name'] != null,
+      bookName: post['book_name']?.toString(),
+      bookAuthor: post['book_author']?.toString(),
+      bookCoverUrl: post['book_cover_url']?.toString(),
+      bookYear: post['book_year']?.toString(),
+      bookPage: post['book_page']?.toString(),
+      onBookTap: () async {
+        await _openRelatedBookDetail(context, post);
+        if (mounted) _loadProfile();
+      },
+      quote: post['isi_kutipan']?.toString(),
+      commentsCount: (post['comments_count'] as num?)?.toInt() ?? 0,
+      likesCount: (post['likes_count'] as num?)?.toInt() ?? 0,
+      isLiked: post['is_liked'] == true,
+      isSaved: post['is_saved'] == true,
+      isReported: post['is_reported'] == true,
+      reportStatus: post['report_status']?.toString(),
+      linkToProfile: canOpenAuthorProfile,
+      onProfileTap: canOpenAuthorProfile
+          ? () => _openProfileFromSaved(postUserId, authorName)
+          : null,
+      avatarColors: const [Color(0xFF5B3A29), Color(0xFFB08968)],
+      onBlock: fromSavedTab
+          ? () {
+              setState(() {
+                _savedPosts.removeWhere(
+                  (p) => (p['id_user'] as num?)?.toInt() == postUserId,
+                );
+              });
+              ScaffoldMessenger.of(context)
+                ..hideCurrentSnackBar()
+                ..showSnackBar(SnackBar(content: Text('$authorName diblokir')));
+            }
+          : () => Navigator.of(context).pop(true),
+      onEdit: () => _editPost(post),
+      onDelete: () => _deletePost(post),
+      onCommentTap: () => _openComments(post),
+      onLikeTap: () => _togglePostLike(post),
+      onSaveTap: () => _togglePostSave(post),
+      onShareTap: () => _sharePostToWhatsApp(
+        context,
+        name: authorName,
+        handle: post['author_handle']?.toString() ?? '@reader',
+        caption: post['caption']?.toString(),
+        quote: post['isi_kutipan']?.toString(),
+        bookName: post['book_name']?.toString(),
+        bookAuthor: post['book_author']?.toString(),
+        bookPage: post['book_page']?.toString(),
+      ),
+      onReported: (status) {
+        setState(() {
+          post['is_reported'] = true;
+          post['report_status'] = status;
+        });
+      },
+    );
   }
 
   Widget _buildEmptyTabCard({

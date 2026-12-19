@@ -3,10 +3,15 @@ import 'services/auth_services.dart';
 import 'services/post_service.dart';
 import 'blocked_users_page.dart';
 import 'package:flutter/services.dart';
-
+import 'package:url_launcher/url_launcher.dart';
+import 'book_detail_screen.dart' show BookDetailScreen;
+import 'library_screen.dart' show BookModel;
+import 'services/book_service.dart' show BookService;
 part 'user_profile_page.dart';
 part 'feed_search_page.dart';
 part 'follow_list_page.dart';
+part 'book_picker_sheet.dart';
+part 'quote_rich_text.dart';
 void main() => runApp(
   const MaterialApp(debugShowCheckedModeBanner: false, home: FeedPage()),
 );
@@ -62,11 +67,22 @@ class _FeedPageState extends State<FeedPage> {
   bool _isLoading = true;
   String? _errorMessage;
   final Set<int> _togglingLikeIds = {};
+  final Set<int> _togglingSaveIds = {};
+  String? _myUserName;
+  String? _myUserHandle;
 
   @override
   void initState() {
     super.initState();
+    _loadMyIdentity();
     _loadPosts();
+  }
+
+  Future<void> _loadMyIdentity() async {
+    final name = await AuthService.getUserName();
+    if (mounted && name != null && name.isNotEmpty) {
+      setState(() => _myUserName = name);
+    }
   }
 
   // Mengambil daftar unggahan terbaru dari server beserta status hidden_by_block
@@ -82,6 +98,15 @@ class _FeedPageState extends State<FeedPage> {
       setState(() {
         _posts = List<Map<String, dynamic>>.from(result['posts'] as List);
         _hiddenByBlock = result['hidden_by_block'] == true;
+        for (final p in _posts) {
+          if (p['is_owner'] == true) {
+            final n = p['author_name']?.toString();
+            final h = p['author_handle']?.toString();
+            if (n != null && n.isNotEmpty) _myUserName = n;
+            if (h != null && h.isNotEmpty) _myUserHandle = h;
+            break;
+          }
+        }
         _isLoading = false;
       });
     } catch (e) {
@@ -96,9 +121,22 @@ class _FeedPageState extends State<FeedPage> {
   Future<void> _editPost(Map<String, dynamic> post) async {
     final updated = await showShareQuoteSheet(
       context,
-      idPost: post['id_post'] as int,
+      idPost: (post['id_post'] as num).toInt(),
       initialCaption: post['caption']?.toString() ?? '',
       initialStatus: post['post_status']?.toString() ?? 'public',
+      initialUserName: post['author_name']?.toString() ?? _myUserName,
+      initialUserHandle: post['author_handle']?.toString() ?? _myUserHandle,
+      initialLibraryBookId: (post['library_book_id'] as num?)?.toInt(),
+      initialBookTitle: post['book_name']?.toString(),
+      initialBookAuthor: post['book_author']?.toString(),
+      initialBookCoverUrl: post['book_cover_url']?.toString(),
+      initialBookYear: post['book_year']?.toString(),
+      initialBookPage: post['book_page']?.toString(),
+      initialIdBuku: (post['id_buku'] as num?)?.toInt(),
+      initialBookSource: post['book_source']?.toString(),
+      initialBookGenre: post['book_genre']?.toString(),
+      initialBookTotalPages: (post['book_total_pages'] as num?)?.toInt(),
+      initialBookIsbn: post['book_isbn']?.toString(),
     );
     if (updated == true) {
       _loadPosts();
@@ -180,6 +218,36 @@ class _FeedPageState extends State<FeedPage> {
         );
     } finally {
       _togglingLikeIds.remove(idPost);
+    }
+  }
+
+// Menyimpan atau membatalkan simpanan kutipan pada kartu postingan
+  Future<void> _togglePostSave(Map<String, dynamic> post) async {
+    final idPost = (post['id_post'] as num).toInt();
+    if (_togglingSaveIds.contains(idPost)) return;
+    _togglingSaveIds.add(idPost);
+
+    try {
+      final res = await PostService.togglePostSave(idPost);
+      if (!mounted) return;
+      setState(() {
+        post['is_saved'] = res['saved'] == true;
+      });
+      final msg = res['message']?.toString();
+      if (msg != null && msg.isNotEmpty) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text(msg)));
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
+        );
+    } finally {
+      _togglingSaveIds.remove(idPost);
     }
   }
 
@@ -302,7 +370,11 @@ class _FeedPageState extends State<FeedPage> {
                 ),
               ),
               const SizedBox(height: 16),
-              _Composer(onPostCreated: _loadPosts),
+              _Composer(
+                onPostCreated: _loadPosts,
+                userName: _myUserName,
+                userHandle: _myUserHandle,
+              ),
               const SizedBox(height: 16),
               if (_isLoading)
                 const Padding(
@@ -388,6 +460,13 @@ class _FeedPageState extends State<FeedPage> {
                     showBookBox: post['book_name'] != null,
                     bookName: post['book_name']?.toString(),
                     bookAuthor: post['book_author']?.toString(),
+                    bookCoverUrl: post['book_cover_url']?.toString(),
+                    bookYear: post['book_year']?.toString(),
+                    bookPage: post['book_page']?.toString(),
+                    onBookTap: () async {
+                      await _openRelatedBookDetail(context, post);
+                      if (mounted) _loadPosts();
+                    },
                     quote: post['isi_kutipan']?.toString(),
                     commentsCount: (post['comments_count'] as num?)?.toInt() ?? 0,
                     avatarColors: const [Color(0xFF5B3A29), Color(0xFFB08968)],
@@ -401,6 +480,18 @@ class _FeedPageState extends State<FeedPage> {
                     likesCount: (post['likes_count'] as num?)?.toInt() ?? 0,
                     isLiked: post['is_liked'] == true,
                     onLikeTap: () => _togglePostLike(post),
+                    isSaved: post['is_saved'] == true,
+                    onSaveTap: () => _togglePostSave(post),
+                    onShareTap: () => _sharePostToWhatsApp(
+                      context,
+                      name: post['author_name']?.toString() ?? 'Pengguna',
+                      handle: post['author_handle']?.toString() ?? '@reader',
+                      caption: post['caption']?.toString(),
+                      quote: post['isi_kutipan']?.toString(),
+                      bookName: post['book_name']?.toString(),
+                      bookAuthor: post['book_author']?.toString(),
+                      bookPage: post['book_page']?.toString(),
+                    ),
                     isReported: post['is_reported'] == true,
                     reportStatus: post['report_status']?.toString(),
                     onReported: (status) {
@@ -752,7 +843,9 @@ class _FeedHeader extends StatelessWidget {
 
 class _Composer extends StatelessWidget {
   final VoidCallback? onPostCreated;
-  const _Composer({this.onPostCreated});
+  final String? userName;
+  final String? userHandle;
+  const _Composer({this.onPostCreated, this.userName, this.userHandle});
 
   @override
   Widget build(BuildContext context) {
@@ -775,7 +868,11 @@ class _Composer extends StatelessWidget {
               child: InkWell(
                 borderRadius: BorderRadius.circular(14),
                 onTap: () async {
-                  final created = await showShareQuoteSheet(context);
+                  final created = await showShareQuoteSheet(
+                    context,
+                    initialUserName: userName,
+                    initialUserHandle: userHandle,
+                  );
                   if (created == true) {
                     onPostCreated?.call();
                   }
@@ -801,6 +898,77 @@ class _Composer extends StatelessWidget {
 }
 
 //  3. SHARED: kartu kutipan, tab chips, aksi, avatar, dll.
+
+// Membagikan teks kutipan langsung ke WhatsApp (fallback salin ke clipboard jika WA tidak terpasang)
+Future<void> _sharePostToWhatsApp(
+  BuildContext context, {
+  required String name,
+  required String handle,
+  String? caption,
+  String? quote,
+  String? bookName,
+  String? bookAuthor,
+  String? bookPage,
+}) async {
+  final q = _formatQuoteForWhatsApp(quote?.trim() ?? '');
+  final c = _formatQuoteForWhatsApp(caption?.trim() ?? '');
+  final bName = bookName?.trim() ?? '';
+  final bAuthor = bookAuthor?.trim() ?? '';
+  final bPage = bookPage?.trim() ?? '';
+
+  final parts = <String>[];
+  String wrapQuote(String text) {
+    final startsWithFormat = text.startsWith('*') || text.startsWith('_');
+    return startsWithFormat ? '“ $text”' : '“$text”';
+  }
+
+  if (q.isNotEmpty) {
+    parts.add(wrapQuote(q));
+    if (c.isNotEmpty) parts.add(c);
+  } else if (c.isNotEmpty) {
+    parts.add(wrapQuote(c));
+  }
+
+  if (bName.isNotEmpty) {
+    final bookLine = bAuthor.isNotEmpty ? '— $bName ($bAuthor)' : '— $bName';
+    parts.add(bPage.isNotEmpty ? '$bookLine · Hal. $bPage' : bookLine);
+  }
+  parts.add('Dibagikan oleh $name ($handle) via TaleMark');
+
+  final text = parts.join('\n\n');
+  final encoded = Uri.encodeComponent(text);
+  final waAppUri = Uri.parse('whatsapp://send?text=$encoded');
+  final waWebUri = Uri.parse('https://wa.me/?text=$encoded');
+
+  bool launched = false;
+  try {
+    launched = await launchUrl(waAppUri, mode: LaunchMode.externalApplication);
+  } catch (_) {}
+
+  if (!launched) {
+    try {
+      launched = await launchUrl(
+        waWebUri,
+        mode: LaunchMode.externalApplication,
+      );
+    } catch (_) {}
+  }
+
+  if (!launched) {
+    await Clipboard.setData(ClipboardData(text: text));
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text(
+            'WhatsApp tidak ditemukan. Kutipan disalin ke papan klip.',
+          ),
+        ),
+      );
+  }
+}
+
 // Mengubah status_laporan dari database menjadi label yang ramah bagi pelapor
 String _reportStatusLabel(String? status) {
   switch (status) {
@@ -827,6 +995,10 @@ class _QuotePostCard extends StatefulWidget {
   final String? bookName;
   final String? bookAuthor;
   final String? quote;
+  final String? bookCoverUrl;
+  final String? bookYear;
+  final String? bookPage;
+  final VoidCallback? onBookTap;
   final bool showReadingLabel;
   final bool bigQuote;
   final bool linkToProfile;
@@ -840,6 +1012,9 @@ class _QuotePostCard extends StatefulWidget {
   final int likesCount;
   final bool isLiked;
   final VoidCallback? onLikeTap;
+  final bool isSaved;
+  final VoidCallback? onSaveTap;
+  final VoidCallback? onShareTap;
   final bool isReported;
   final String? reportStatus;
   final ValueChanged<String>? onReported;
@@ -858,6 +1033,10 @@ class _QuotePostCard extends StatefulWidget {
     this.bookName,
     this.bookAuthor,
     this.quote,
+    this.bookCoverUrl,
+    this.bookYear,
+    this.bookPage,
+    this.onBookTap,
     this.showReadingLabel = false,
     this.bigQuote = false,
     this.linkToProfile = true,
@@ -870,6 +1049,9 @@ class _QuotePostCard extends StatefulWidget {
     this.likesCount = 0,
     this.isLiked = false,
     this.onLikeTap,
+    this.isSaved = false,
+    this.onSaveTap,
+    this.onShareTap,
     this.isReported = false,
     this.reportStatus,
     this.onReported,
@@ -1146,32 +1328,15 @@ class _QuotePostCardState extends State<_QuotePostCard> {
             ),
             if (widget.showBookBox && widget.bookName != null) ...[
               const SizedBox(height: 12),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: _chip,
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      widget.bookName!,
-                      style: const TextStyle(
-                        fontFamily: _serif,
-                        fontSize: 18,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    if (widget.bookAuthor != null &&
-                        widget.bookAuthor!.isNotEmpty)
-                      Text(
-                        widget.bookAuthor!,
-                        style: const TextStyle(color: _muted, fontSize: 14),
-                      ),
-                  ],
-                ),
+              _RelatedBookCard(
+                title: widget.bookName!,
+                author: widget.bookAuthor,
+                coverUrl: widget.bookCoverUrl,
+                year: widget.bookYear,
+                page: widget.bookPage,
+                onTap: widget.onBookTap,
+                backgroundColor: _chip,
+                showBorder: false,
               ),
             ] else if (widget.showBookBox) ...[
               const SizedBox(height: 12),
@@ -1185,21 +1350,28 @@ class _QuotePostCardState extends State<_QuotePostCard> {
               const Icon(Icons.format_quote, color: _muted, size: 22),
             Padding(
               padding: EdgeInsets.symmetric(vertical: widget.bigQuote ? 10 : 4),
-              child: Text(
-                widget.bigQuote ? '“$mainText”' : mainText,
+              child: _RichQuoteText(
+                text: mainText,
+                prefix: widget.bigQuote ? '“' : null,
+                suffix: widget.bigQuote ? '”' : null,
                 style: TextStyle(
                   fontFamily: _serif,
-                  fontStyle: FontStyle.italic,
+                  fontStyle: FontStyle.normal,
                   fontSize: widget.bigQuote ? 22 : 17,
                   height: widget.bigQuote ? 1.5 : 1.8,
+                  color: _ink,
                 ),
               ),
             ),
             if (hasQuote && hasCaption) ...[
               const SizedBox(height: 8),
-              Text(
-                widget.caption!,
-                style: const TextStyle(fontSize: 14, height: 1.7),
+              _RichQuoteText(
+                text: widget.caption!,
+                style: const TextStyle(
+                  fontSize: 14,
+                  height: 1.7,
+                  color: _ink,
+                ),
               ),
             ],
             const SizedBox(height: 12),
@@ -1207,8 +1379,11 @@ class _QuotePostCardState extends State<_QuotePostCard> {
               likes: widget.likesCount,
               isLiked: widget.isLiked,
               comments: widget.commentsCount,
+              isSaved: widget.isSaved,
               onLikeTap: widget.onLikeTap,
               onCommentTap: widget.onCommentTap,
+              onSaveTap: widget.onSaveTap,
+              onShareTap: widget.onShareTap,
             ),
           ],
         ),
@@ -1315,6 +1490,9 @@ class _PostActions extends StatefulWidget {
   final VoidCallback? onCommentTap;
   final bool isLiked;
   final VoidCallback? onLikeTap;
+  final bool isSaved;
+  final VoidCallback? onSaveTap;
+  final VoidCallback? onShareTap;
 
   const _PostActions({
     required this.likes,
@@ -1324,6 +1502,9 @@ class _PostActions extends StatefulWidget {
     this.onCommentTap,
     this.isLiked = false,
     this.onLikeTap,
+    this.isSaved = false,
+    this.onSaveTap,
+    this.onShareTap,
   });
 
   @override
@@ -1336,18 +1517,22 @@ class _PostActionsState extends State<_PostActions> {
 
   @override
   Widget build(BuildContext context) {
-    final isControlled = widget.onLikeTap != null;
-    final liked = isControlled ? widget.isLiked : _liked;
-    final likes = isControlled
+    final isControlledLike = widget.onLikeTap != null;
+    final liked = isControlledLike ? widget.isLiked : _liked;
+    final likes = isControlledLike
         ? widget.likes
         : (widget.likes + (_liked ? 1 : 0));
+
+    final isControlledSave = widget.onSaveTap != null;
+    final saved = isControlledSave ? widget.isSaved : _saved;
+
     return Row(
       children: [
         InkWell(
           borderRadius: BorderRadius.circular(12),
-          onTap: isControlled
-            ? widget.onLikeTap
-            : () => setState(() => _liked = !_liked),
+          onTap: isControlledLike
+              ? widget.onLikeTap
+              : () => setState(() => _liked = !_liked),
           child: Padding(
             padding: const EdgeInsets.all(4),
             child: Row(
@@ -1368,22 +1553,22 @@ class _PostActionsState extends State<_PostActions> {
         ),
         const SizedBox(width: 12),
         InkWell(
-            borderRadius: BorderRadius.circular(12),
-            onTap: widget.onCommentTap,
-            child: Padding(
-              padding: const EdgeInsets.all(4),
-              child: Row(
-                children: [
-                  const Icon(Icons.mode_comment_outlined, size: 24),
-                  const SizedBox(width: 6),
-                  Text(
-                    widget.commentLabel ?? '${widget.comments ?? 0}',
-                    style: const TextStyle(fontSize: 16, color: _muted),
-                  ),
-                ],
-              ),
+          borderRadius: BorderRadius.circular(12),
+          onTap: widget.onCommentTap,
+          child: Padding(
+            padding: const EdgeInsets.all(4),
+            child: Row(
+              children: [
+                const Icon(Icons.mode_comment_outlined, size: 24),
+                const SizedBox(width: 6),
+                Text(
+                  widget.commentLabel ?? '${widget.comments ?? 0}',
+                  style: const TextStyle(fontSize: 16, color: _muted),
+                ),
+              ],
             ),
           ),
+        ),
         const SizedBox(width: 8),
         Expanded(
           child: Align(
@@ -1392,27 +1577,33 @@ class _PostActionsState extends State<_PostActions> {
               fit: BoxFit.scaleDown,
               child: InkWell(
                 borderRadius: BorderRadius.circular(8),
-                onTap: () => setState(() => _saved = !_saved),
+                onTap: isControlledSave
+                    ? widget.onSaveTap
+                    : () => setState(() => _saved = !_saved),
                 child: Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 12,
                     vertical: 10,
                   ),
                   decoration: BoxDecoration(
-                    color: _chip,
+                    color: saved ? _ink : _chip,
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(
-                        _saved ? Icons.bookmark : Icons.bookmark_border,
+                        saved ? Icons.bookmark : Icons.bookmark_border,
                         size: 20,
+                        color: saved ? Colors.white : _ink,
                       ),
                       const SizedBox(width: 6),
                       Text(
-                        _saved ? 'Tersimpan' : '+ Simpan Kutipan',
-                        style: const TextStyle(fontWeight: FontWeight.w500),
+                        saved ? 'Tersimpan' : '+ Simpan Kutipan',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w500,
+                          color: saved ? Colors.white : _ink,
+                        ),
                       ),
                     ],
                   ),
@@ -1422,8 +1613,15 @@ class _PostActionsState extends State<_PostActions> {
           ),
         ),
         if (widget.showShare) ...[
-          const SizedBox(width: 10),
-          const Icon(Icons.share_outlined, color: _muted),
+          const SizedBox(width: 6),
+          InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: widget.onShareTap,
+            child: const Padding(
+              padding: EdgeInsets.all(6),
+              child: Icon(Icons.share_outlined, color: _muted),
+            ),
+          ),
         ],
       ],
     );
@@ -2379,15 +2577,25 @@ class _ReasonTile extends StatelessWidget {
   }
 }
 
-// ═══════════════════════════════════════════════════════════════
-//  5. BOTTOM SHEET: BAGIKAN KUTIPAN (ukuran diperkecil)
-// ═══════════════════════════════════════════════════════════════
-
+//  5. BOTTOM SHEET: BAGIKAN KUTIPAN
 Future<bool?> showShareQuoteSheet(
   BuildContext context, {
   int? idPost,
   String? initialCaption,
   String? initialStatus,
+  String? initialUserName,
+  String? initialUserHandle,
+  int? initialLibraryBookId,
+  String? initialBookTitle,
+  String? initialBookAuthor,
+  String? initialBookCoverUrl,
+  String? initialBookYear,
+  String? initialBookPage,
+  int? initialIdBuku,
+  String? initialBookSource,
+  String? initialBookGenre,
+  int? initialBookTotalPages,
+  String? initialBookIsbn,
 }) {
   return showModalBottomSheet<bool>(
     context: context,
@@ -2402,26 +2610,59 @@ Future<bool?> showShareQuoteSheet(
       idPost: idPost,
       initialCaption: initialCaption,
       initialStatus: initialStatus,
+      initialUserName: initialUserName,
+      initialUserHandle: initialUserHandle,
+      initialLibraryBookId: initialLibraryBookId,
+      initialBookTitle: initialBookTitle,
+      initialBookAuthor: initialBookAuthor,
+      initialBookCoverUrl: initialBookCoverUrl,
+      initialBookYear: initialBookYear,
+      initialBookPage: initialBookPage,
+      initialIdBuku: initialIdBuku,
+      initialBookSource: initialBookSource,
+      initialBookGenre: initialBookGenre,
+      initialBookTotalPages: initialBookTotalPages,
+      initialBookIsbn: initialBookIsbn,
     ),
   );
-}
-
-class _Tag {
-  final String label;
-  final bool mood;
-  const _Tag(this.label, {this.mood = false});
 }
 
 class ShareQuoteSheet extends StatefulWidget {
   final int? idPost;
   final String? initialCaption;
   final String? initialStatus;
+  final String? initialUserName;
+  final String? initialUserHandle;
+  final int? initialLibraryBookId;
+  final String? initialBookTitle;
+  final String? initialBookAuthor;
+  final String? initialBookCoverUrl;
+  final String? initialBookYear;
+  final String? initialBookPage;
+  final int? initialIdBuku;
+  final String? initialBookSource;
+  final String? initialBookGenre;
+  final int? initialBookTotalPages;
+  final String? initialBookIsbn;
 
   const ShareQuoteSheet({
     super.key,
     this.idPost,
     this.initialCaption,
     this.initialStatus,
+    this.initialUserName,
+    this.initialUserHandle,
+    this.initialLibraryBookId,
+    this.initialBookTitle,
+    this.initialBookAuthor,
+    this.initialBookCoverUrl,
+    this.initialBookYear,
+    this.initialBookPage,
+    this.initialIdBuku,
+    this.initialBookSource,
+    this.initialBookGenre,
+    this.initialBookTotalPages,
+    this.initialBookIsbn,
   });
 
   @override
@@ -2429,25 +2670,49 @@ class ShareQuoteSheet extends StatefulWidget {
 }
 
 class _ShareQuoteSheetState extends State<ShareQuoteSheet> {
-  late final TextEditingController _ctrl;
+  late final _RichQuoteController _ctrl;
+  bool _boldActive = false;
+  bool _italicActive = false;
+  bool _underlineActive = false;
   late bool _public;
-  bool _bold = false, _italic = true, _underline = false;
   bool _isSubmitting = false;
-  String _userName = 'Pengguna';
+  late String _userName;
+  late String _userHandle;
 
-  final List<_Tag> _tags = [
-    const _Tag('#KotaDanKeinginan'),
-    const _Tag('Suasana: Kopi & Hujan', mood: true),
-  ];
+  _ProfileJson? _selectedBook;
+  bool _bookTouched = false;
 
   bool get _isEdit => widget.idPost != null;
 
   @override
   void initState() {
     super.initState();
-    _ctrl = TextEditingController(text: widget.initialCaption ?? '');
+    _ctrl = _RichQuoteController(text: widget.initialCaption ?? '');
+    _ctrl.addListener(_syncFormatState);
     _public = (widget.initialStatus ?? 'public') == 'public';
-    _loadUserName();
+    _userName = (widget.initialUserName?.trim() ?? '');
+    _userHandle = (widget.initialUserHandle?.trim() ?? '');
+
+    final initTitle = widget.initialBookTitle?.trim() ?? '';
+    if (initTitle.isNotEmpty) {
+      _selectedBook = {
+        'library_book_id': widget.initialLibraryBookId,
+        'book_title': initTitle,
+        'book_author': widget.initialBookAuthor?.trim(),
+        'book_cover_url': widget.initialBookCoverUrl?.trim(),
+        'book_year': widget.initialBookYear?.trim(),
+        'book_page': widget.initialBookPage?.trim(),
+        'id_buku': widget.initialIdBuku,
+        'book_source': widget.initialBookSource?.trim(),
+        'book_genre': widget.initialBookGenre?.trim(),
+        'book_total_pages': widget.initialBookTotalPages,
+        'book_isbn': widget.initialBookIsbn?.trim(),
+      };
+    }
+
+    if (_userName.isEmpty) {
+      _loadUserName();
+    }
   }
 
   Future<void> _loadUserName() async {
@@ -2457,15 +2722,55 @@ class _ShareQuoteSheetState extends State<ShareQuoteSheet> {
     }
   }
 
-  @override
+@override
   void dispose() {
+    _ctrl.removeListener(_syncFormatState);
     _ctrl.dispose();
     super.dispose();
   }
 
+  void _syncFormatState() {
+    final flags = _ctrl.getActiveStyles();
+    if (flags.bold != _boldActive ||
+        flags.italic != _italicActive ||
+        flags.underline != _underlineActive) {
+      setState(() {
+        _boldActive = flags.bold;
+        _italicActive = flags.italic;
+        _underlineActive = flags.underline;
+      });
+    }
+  }
+
+  void _applyFormat(String marker) {
+    if (_isSubmitting) return;
+    _ctrl.toggleFormat(marker);
+    _syncFormatState();
+  }
+
+  Future<void> _openBookPicker() async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final picked = await showBookPickerSheet(
+      context,
+      initialBook: _selectedBook,
+    );
+    if (!mounted || picked == null) return;
+    setState(() {
+      _selectedBook = picked;
+      _bookTouched = true;
+    });
+  }
+
+  void _removeSelectedBook() {
+    setState(() {
+      _selectedBook = null;
+      _bookTouched = true;
+    });
+  }
+
   Future<void> _submitPost() async {
     final text = _ctrl.text.trim();
-    if (text.isEmpty) {
+    if (_stripRichMarkers(text).trim().isEmpty) {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
@@ -2477,15 +2782,43 @@ class _ShareQuoteSheetState extends State<ShareQuoteSheet> {
     setState(() => _isSubmitting = true);
     try {
       final status = _public ? 'public' : 'privat';
+      final book = _selectedBook;
+      final editBook = _bookTouched ? book : null;
+
       final message = _isEdit
           ? await PostService.updatePost(
               idPost: widget.idPost!,
               caption: text,
               postStatus: status,
+              clearBook: _bookTouched && book == null,
+              libraryBookId:
+                  (editBook?['library_book_id'] as num?)?.toInt(),
+              idBuku: (editBook?['id_buku'] as num?)?.toInt(),
+              bookSource: editBook?['book_source']?.toString(),
+              bookTitle: editBook?['book_title']?.toString(),
+              bookAuthor: editBook?['book_author']?.toString(),
+              bookCoverUrl: editBook?['book_cover_url']?.toString(),
+              bookYear: editBook?['book_year']?.toString(),
+              bookPage: editBook?['book_page']?.toString(),
+              bookGenre: editBook?['book_genre']?.toString(),
+              bookTotalPages:
+                  (editBook?['book_total_pages'] as num?)?.toInt(),
+              bookIsbn: editBook?['book_isbn']?.toString(),
             )
           : await PostService.createPost(
               caption: text,
               postStatus: status,
+              libraryBookId: (book?['library_book_id'] as num?)?.toInt(),
+              idBuku: (book?['id_buku'] as num?)?.toInt(),
+              bookSource: book?['book_source']?.toString(),
+              bookTitle: book?['book_title']?.toString(),
+              bookAuthor: book?['book_author']?.toString(),
+              bookCoverUrl: book?['book_cover_url']?.toString(),
+              bookYear: book?['book_year']?.toString(),
+              bookPage: book?['book_page']?.toString(),
+              bookGenre: book?['book_genre']?.toString(),
+              bookTotalPages: (book?['book_total_pages'] as num?)?.toInt(),
+              bookIsbn: book?['book_isbn']?.toString(),
             );
 
       if (!mounted) return;
@@ -2504,39 +2837,12 @@ class _ShareQuoteSheetState extends State<ShareQuoteSheet> {
     }
   }
 
-  Future<void> _addMood() async {
-    final c = TextEditingController();
-    final result = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Tambah Mood'),
-        content: TextField(
-          controller: c,
-          autofocus: true,
-          decoration: const InputDecoration(hintText: 'mis. Senja'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, c.text.trim()),
-            child: const Text('Tambah'),
-          ),
-        ],
-      ),
-    );
-    c.dispose();
-    if (result != null && result.isNotEmpty) {
-      setState(() => _tags.add(_Tag('Suasana: $result', mood: true)));
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
-    final initialChar = _userName.isNotEmpty ? _userName[0].toUpperCase() : 'U';
+    final displayName = _userName.isNotEmpty ? _userName : 'Pembaca';
+    final initialChar = displayName[0].toUpperCase();
+    final book = _selectedBook;
 
     return Padding(
       padding: EdgeInsets.only(bottom: bottomInset),
@@ -2563,7 +2869,8 @@ class _ShareQuoteSheetState extends State<ShareQuoteSheet> {
                   alignment: Alignment.centerLeft,
                   child: IconButton(
                     padding: const EdgeInsets.all(12),
-                    onPressed: () => Navigator.pop(context),
+                    onPressed:
+                        _isSubmitting ? null : () => Navigator.pop(context),
                     icon: const Icon(Icons.close, size: 22),
                   ),
                 ),
@@ -2580,7 +2887,7 @@ class _ShareQuoteSheetState extends State<ShareQuoteSheet> {
           const Divider(height: 1, color: Color(0xFFE6E5E2)),
           Flexible(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -2603,14 +2910,34 @@ class _ShareQuoteSheetState extends State<ShareQuoteSheet> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              _userName,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w700,
-                                fontSize: 15,
-                              ),
+                            Row(
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    displayName,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 15,
+                                    ),
+                                  ),
+                                ),
+                                if (_userHandle.isNotEmpty) ...[
+                                  const SizedBox(width: 6),
+                                  Flexible(
+                                    child: Text(
+                                      _userHandle,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        color: _muted,
+                                        fontSize: 13.5,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ],
                             ),
                             const SizedBox(height: 4),
                             Container(
@@ -2641,8 +2968,9 @@ class _ShareQuoteSheetState extends State<ShareQuoteSheet> {
                                     scale: 0.75,
                                     child: Switch(
                                       value: _public,
-                                      onChanged: (v) =>
-                                          setState(() => _public = v),
+                                      onChanged: _isSubmitting
+                                          ? null
+                                          : (v) => setState(() => _public = v),
                                       activeThumbColor: Colors.white,
                                       activeTrackColor: _ink,
                                       materialTapTargetSize:
@@ -2657,7 +2985,6 @@ class _ShareQuoteSheetState extends State<ShareQuoteSheet> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 12),
                   Row(
                     children: [
                       Container(
@@ -2668,10 +2995,14 @@ class _ShareQuoteSheetState extends State<ShareQuoteSheet> {
                           border: Border.all(color: const Color(0xFFE0DFDB)),
                         ),
                         child: Row(
+                          mainAxisSize: MainAxisSize.min,
                           children: [
                             _FmtButton(
-                              active: _bold,
-                              onTap: () => setState(() => _bold = !_bold),
+                              active: _boldActive,
+                              tooltip: 'Tebal',
+                              onTap: _isSubmitting
+                                  ? null
+                                  : () => _applyFormat('**'),
                               child: const Text(
                                 'B',
                                 style: TextStyle(
@@ -2682,8 +3013,11 @@ class _ShareQuoteSheetState extends State<ShareQuoteSheet> {
                               ),
                             ),
                             _FmtButton(
-                              active: _italic,
-                              onTap: () => setState(() => _italic = !_italic),
+                              active: _italicActive,
+                              tooltip: 'Miring',
+                              onTap: _isSubmitting
+                                  ? null
+                                  : () => _applyFormat('*'),
                               child: const Text(
                                 'I',
                                 style: TextStyle(
@@ -2695,9 +3029,11 @@ class _ShareQuoteSheetState extends State<ShareQuoteSheet> {
                               ),
                             ),
                             _FmtButton(
-                              active: _underline,
-                              onTap: () =>
-                                  setState(() => _underline = !_underline),
+                              active: _underlineActive,
+                              tooltip: 'Garis bawah',
+                              onTap: _isSubmitting
+                                  ? null
+                                  : () => _applyFormat('__'),
                               child: const Text(
                                 'U',
                                 style: TextStyle(
@@ -2717,18 +3053,16 @@ class _ShareQuoteSheetState extends State<ShareQuoteSheet> {
                   const SizedBox(height: 8),
                   TextField(
                     controller: _ctrl,
+                    enabled: !_isSubmitting,
                     maxLines: null,
                     minLines: 4,
                     cursorColor: _accent,
-                    style: TextStyle(
+                    style: const TextStyle(
                       fontFamily: _serif,
                       fontSize: 20,
                       height: 1.5,
-                      fontWeight: _bold ? FontWeight.w700 : FontWeight.w400,
-                      fontStyle: _italic ? FontStyle.italic : FontStyle.normal,
-                      decoration: _underline
-                          ? TextDecoration.underline
-                          : TextDecoration.none,
+                      fontStyle: FontStyle.normal,
+                      color: _ink,
                     ),
                     decoration: const InputDecoration(
                       isDense: true,
@@ -2737,133 +3071,114 @@ class _ShareQuoteSheetState extends State<ShareQuoteSheet> {
                       hintText: 'Tulis kutipan atau refleksi bacaanmu…',
                     ),
                   ),
-                  const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 6,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      for (final t in _tags)
-                        Container(
+                  const SizedBox(height: 16),
+                  if (book != null)
+                    _RelatedBookCard(
+                      title: book['book_title']?.toString() ?? 'Buku',
+                      author: book['book_author']?.toString(),
+                      coverUrl: book['book_cover_url']?.toString(),
+                      year: book['book_year']?.toString(),
+                      page: book['book_page']?.toString(),
+                      onEdit: _isSubmitting ? null : _openBookPicker,
+                      onRemove: _isSubmitting ? null : _removeSelectedBook,
+                    )
+                  else
+                    Material(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(14),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(14),
+                        onTap: _isSubmitting ? null : _openBookPicker,
+                        child: Container(
+                          width: double.infinity,
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 7,
+                            horizontal: 14,
+                            vertical: 12,
                           ),
                           decoration: BoxDecoration(
-                            color: t.mood ? _accentBg : _chip,
-                            borderRadius: BorderRadius.circular(18),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: const Color(0xFFE6E5E2),
+                            ),
                           ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
+                          child: const Row(
                             children: [
-                              Text(
-                                t.mood ? '☕ ${t.label}' : '🏷️ ${t.label}',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  color: t.mood ? _accent : _ink,
+                              Icon(
+                                Icons.menu_book_outlined,
+                                size: 20,
+                                color: _accent,
+                              ),
+                              SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  'Tambah Buku Terkait (Opsional)',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w500,
+                                    color: _ink,
+                                  ),
                                 ),
                               ),
-                              const SizedBox(width: 6),
-                              GestureDetector(
-                                onTap: () => setState(() => _tags.remove(t)),
-                                child: Icon(
-                                  Icons.close,
-                                  size: 14,
-                                  color: t.mood ? _accent : _muted,
-                                ),
+                              Icon(
+                                Icons.add_circle_outline,
+                                size: 20,
+                                color: _muted,
                               ),
                             ],
                           ),
                         ),
-                      TextButton(
-                        onPressed: _addMood,
-                        style: TextButton.styleFrom(foregroundColor: _accent),
-                        child: const Text(
-                          '+ Tambah Mood',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
                       ),
-                    ],
-                  ),
+                    ),
                 ],
               ),
             ),
           ),
-          Container(
-            decoration: const BoxDecoration(
-              border: Border(top: BorderSide(color: Color(0xFFE6E5E2))),
-            ),
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-            child: SizedBox(
-              width: double.infinity,
-              height: 48,
-              child: FilledButton(
-                onPressed: _isSubmitting ? null : _submitPost,
-                style: FilledButton.styleFrom(
-                  backgroundColor: _ink,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
+          SafeArea(
+            top: false,
+            child: Container(
+              decoration: const BoxDecoration(
+                border: Border(top: BorderSide(color: Color(0xFFE6E5E2))),
+              ),
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+              child: SizedBox(
+                width: double.infinity,
+                height: 48,
+                child: FilledButton(
+                  onPressed: _isSubmitting ? null : _submitPost,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: _ink,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
                   ),
-                ),
-                child: _isSubmitting
-                    ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white,
-                        ),
-                      )
-                    : Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            _isEdit ? 'Simpan Perubahan' : 'Kirim Kutipan',
-                            style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                            ),
+                  child: _isSubmitting
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
                           ),
-                          const SizedBox(width: 8),
-                          const Icon(Icons.arrow_forward, size: 20),
-                        ],
-                      ),
+                        )
+                      : Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              _isEdit ? 'Simpan Perubahan' : 'Kirim Kutipan',
+                              style: const TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            const Icon(Icons.arrow_forward, size: 20),
+                          ],
+                        ),
+                ),
               ),
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _FmtButton extends StatelessWidget {
-  final Widget child;
-  final bool active;
-  final VoidCallback onTap;
-  const _FmtButton({
-    required this.child,
-    required this.active,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(8),
-      onTap: onTap,
-      child: Container(
-        width: 40,
-        height: 32,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: active ? Colors.white : Colors.transparent,
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: child,
       ),
     );
   }
