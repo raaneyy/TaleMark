@@ -1,10 +1,7 @@
-<<<<<<< HEAD
-import 'package:material_ui/material_ui.dart';
-=======
 import 'package:flutter/material.dart';
+
 import 'services/app_settings.dart';
 export 'services/app_settings.dart' show AppPalette, AppSettings, AppSettingsScope;
->>>>>>> front-end_calvin
 
 class AppTheme {
   static AppPalette get palette => AppSettings.instance.palette;

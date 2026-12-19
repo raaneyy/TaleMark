@@ -1,16 +1,9 @@
-<<<<<<< HEAD
-import 'package:material_ui/material_ui.dart';
-import 'services/auth_services.dart';
-import 'services/post_service.dart';
-void main() => runApp(
-  const MaterialApp(debugShowCheckedModeBanner: false, home: FeedPage()),
-);
-=======
 import 'package:flutter/material.dart';
 
 import 'app_theme.dart';
 import 'l10n/app_strings.dart';
->>>>>>> front-end_calvin
+import 'services/auth_services.dart';
+import 'services/post_service.dart';
 
 void main() => runApp(
       AppSettingsScope(
@@ -140,19 +133,22 @@ class _FeedPageState extends State<FeedPage> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Hapus Unggahan?'),
-        content: const Text(
-          'Unggahan yang dihapus tidak dapat dikembalikan lagi.',
+        title: Text(AppStrings.t('Hapus Unggahan?', 'Delete Post?')),
+        content: Text(
+          AppStrings.t(
+            'Unggahan yang dihapus tidak dapat dikembalikan lagi.',
+            'A deleted post cannot be recovered.',
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Batal'),
+            child: Text(AppStrings.t('Batal', 'Cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
             style: FilledButton.styleFrom(backgroundColor: _danger),
-            child: const Text('Hapus'),
+            child: Text(AppStrings.t('Hapus', 'Delete')),
           ),
         ],
       ),
@@ -197,19 +193,14 @@ class _FeedPageState extends State<FeedPage> {
 
   @override
   Widget build(BuildContext context) {
-<<<<<<< HEAD
+    AppSettings.of(context);
     final visiblePosts = _posts
         .where((p) => !_blocked.contains(p['author_handle']))
         .toList();
-=======
-    AppSettings.of(context);
-    final julianBlocked = _blocked.contains('@julianm');
->>>>>>> front-end_calvin
 
     return Scaffold(
       backgroundColor: _bg,
       body: SafeArea(
-<<<<<<< HEAD
         child: RefreshIndicator(
           onRefresh: _loadPosts,
           child: ListView(
@@ -218,67 +209,40 @@ class _FeedPageState extends State<FeedPage> {
               const _FeedHeader(),
               const SizedBox(height: 6),
               _TabChips(
-                labels: const ['Aktivitas', 'Catatan Pinggir', 'Klub'],
+                labels: [
+                  AppStrings.t('Aktivitas', 'Activity'),
+                  AppStrings.t('Catatan Pinggir', 'Marginalia'),
+                  AppStrings.t('Klub', 'Clubs'),
+                ],
                 trailing: PopupMenuButton<String>(
                   onSelected: (_) {},
-                  itemBuilder: (_) => const [
-                    PopupMenuItem(value: 'terbaru', child: Text('Terbaru')),
-                    PopupMenuItem(value: 'populer', child: Text('Populer')),
+                  color: _card,
+                  itemBuilder: (_) => [
+                    PopupMenuItem(
+                      value: 'terbaru',
+                      child: Text(AppStrings.t('Terbaru', 'Latest')),
+                    ),
+                    PopupMenuItem(
+                      value: 'populer',
+                      child: Text(AppStrings.t('Populer', 'Popular')),
+                    ),
                   ],
-                  child: const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 12,
+                    ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          'TERBARU',
+                          AppStrings.t('TERBARU', 'LATEST'),
                           style: TextStyle(
                             color: _muted,
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
                             letterSpacing: 1.2,
                           ),
-=======
-        child: ListView(
-          padding: const EdgeInsets.only(bottom: 24),
-          children: [
-            const _FeedHeader(),
-            const SizedBox(height: 6),
-            _TabChips(
-              labels: [
-                AppStrings.t('Aktivitas', 'Activity'),
-                AppStrings.t('Catatan Pinggir', 'Marginalia'),
-                AppStrings.t('Klub', 'Clubs'),
-              ],
-              trailing: PopupMenuButton<String>(
-                onSelected: (_) {},
-                color: _card,
-                itemBuilder: (_) => [
-                  PopupMenuItem(
-                    value: 'terbaru',
-                    child: Text(AppStrings.t('Terbaru', 'Latest')),
-                  ),
-                  PopupMenuItem(
-                    value: 'populer',
-                    child: Text(AppStrings.t('Populer', 'Popular')),
-                  ),
-                ],
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 12,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        AppStrings.t('TERBARU', 'LATEST'),
-                        style: TextStyle(
-                          color: _muted,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 1.2,
->>>>>>> front-end_calvin
                         ),
                         Icon(Icons.keyboard_arrow_down, color: _muted),
                       ],
@@ -287,13 +251,12 @@ class _FeedPageState extends State<FeedPage> {
                 ),
               ),
               const SizedBox(height: 16),
-<<<<<<< HEAD
               _Composer(onPostCreated: _loadPosts),
               const SizedBox(height: 16),
               if (_isLoading)
                 const Padding(
                   padding: EdgeInsets.all(32),
-                  child: Center(child: CircularProgressIndicator(color: _ink)),
+                  child: Center(child: CircularProgressIndicator()),
                 )
               else if (_errorMessage != null)
                 Padding(
@@ -309,13 +272,13 @@ class _FeedPageState extends State<FeedPage> {
                         Text(
                           _errorMessage!,
                           textAlign: TextAlign.center,
-                          style: const TextStyle(color: _muted, fontSize: 14),
+                          style: TextStyle(color: _muted, fontSize: 14),
                         ),
                         const SizedBox(height: 12),
                         FilledButton(
                           onPressed: _loadPosts,
                           style: FilledButton.styleFrom(backgroundColor: _ink),
-                          child: const Text('Coba Lagi'),
+                          child: Text(AppStrings.t('Coba Lagi', 'Try Again')),
                         ),
                       ],
                     ),
@@ -330,21 +293,30 @@ class _FeedPageState extends State<FeedPage> {
                       color: _card,
                       borderRadius: BorderRadius.circular(20),
                     ),
-                    child: const Column(
+                    child: Column(
                       children: [
-                        Icon(Icons.auto_stories_outlined, size: 32, color: _muted),
-                        SizedBox(height: 8),
+                        Icon(Icons.auto_stories_outlined,
+                            size: 32, color: _muted),
+                        const SizedBox(height: 8),
                         Text(
-                          'Belum ada unggahan di linimasa',
+                          AppStrings.t(
+                            'Belum ada unggahan di linimasa',
+                            'No posts in your feed yet',
+                          ),
+                          textAlign: TextAlign.center,
                           style: TextStyle(
                             fontFamily: _serif,
                             fontSize: 18,
                             fontWeight: FontWeight.w600,
+                            color: _ink,
                           ),
                         ),
-                        SizedBox(height: 4),
+                        const SizedBox(height: 4),
                         Text(
-                          'Jadilah yang pertama membagikan kutipan atau refleksi bacaan hari ini!',
+                          AppStrings.t(
+                            'Jadilah yang pertama membagikan kutipan atau refleksi bacaan hari ini!',
+                            'Be the first to share a quote or reading reflection today!',
+                          ),
                           textAlign: TextAlign.center,
                           style: TextStyle(color: _muted, fontSize: 14),
                         ),
@@ -375,16 +347,6 @@ class _FeedPageState extends State<FeedPage> {
                   ),
                   const SizedBox(height: 16),
                 ],
-=======
-              _QuotePostCard(
-                name: 'Julian Mahesa',
-                handle: '@julianm',
-                time: AppStrings.t('2 JAM LALU', '2 HOURS AGO'),
-                showReadingLabel: true,
-                avatarColors: const [Color(0xFF5B3A29), Color(0xFFB08968)],
-                onBlock: () => _blockUser('@julianm', 'Julian Mahesa'),
-              ),
->>>>>>> front-end_calvin
             ],
           ),
         ),
@@ -653,6 +615,19 @@ class _FeedHeader extends StatelessWidget {
 
   // ── Filter Feed ──
   static void _showFeedFilter(BuildContext context) {
+    void comingSoon(BuildContext ctx, String id, String en) {
+      Navigator.pop(ctx);
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              AppStrings.t('Filter: $id — segera hadir', 'Filter: $en — coming soon'),
+            ),
+          ),
+        );
+    }
+
     showModalBottomSheet(
       context: context,
       backgroundColor: _card,
@@ -683,21 +658,7 @@ class _FeedHeader extends StatelessWidget {
                   AppStrings.t('Kutipan', 'Quotes'),
                   style: TextStyle(color: _ink),
                 ),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  ScaffoldMessenger.of(context)
-                    ..hideCurrentSnackBar()
-                    ..showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          AppStrings.t(
-                            'Filter: Kutipan — segera hadir',
-                            'Filter: Quotes — coming soon',
-                          ),
-                        ),
-                      ),
-                    );
-                },
+                onTap: () => comingSoon(ctx, 'Kutipan', 'Quotes'),
               ),
               ListTile(
                 contentPadding: EdgeInsets.zero,
@@ -706,21 +667,7 @@ class _FeedHeader extends StatelessWidget {
                   AppStrings.t('Ulasan Buku', 'Book Reviews'),
                   style: TextStyle(color: _ink),
                 ),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  ScaffoldMessenger.of(context)
-                    ..hideCurrentSnackBar()
-                    ..showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          AppStrings.t(
-                            'Filter: Ulasan Buku — segera hadir',
-                            'Filter: Book Reviews — coming soon',
-                          ),
-                        ),
-                      ),
-                    );
-                },
+                onTap: () => comingSoon(ctx, 'Ulasan Buku', 'Book Reviews'),
               ),
               ListTile(
                 contentPadding: EdgeInsets.zero,
@@ -729,21 +676,7 @@ class _FeedHeader extends StatelessWidget {
                   AppStrings.t('Diskusi', 'Discussions'),
                   style: TextStyle(color: _ink),
                 ),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  ScaffoldMessenger.of(context)
-                    ..hideCurrentSnackBar()
-                    ..showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          AppStrings.t(
-                            'Filter: Diskusi — segera hadir',
-                            'Filter: Discussions — coming soon',
-                          ),
-                        ),
-                      ),
-                    );
-                },
+                onTap: () => comingSoon(ctx, 'Diskusi', 'Discussions'),
               ),
               const SizedBox(height: 8),
             ],
@@ -844,11 +777,7 @@ class _ProfilePageState extends State<ProfilePage> {
                   const Spacer(),
                   IconButton(
                     onPressed: () {},
-                    icon: Icon(
-                      Icons.share_outlined,
-                      color: _muted,
-                      size: 20,
-                    ),
+                    icon: Icon(Icons.share_outlined, color: _muted, size: 20),
                   ),
                   IconButton(
                     onPressed: () {},
@@ -1002,22 +931,22 @@ class _StatsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     AppSettings.of(context);
     Widget stat(String n, String l) => Expanded(
-      child: Column(
-        children: [
-          Text(
-            n,
-            style: TextStyle(
-              fontFamily: _serif,
-              fontSize: 20,
-              fontWeight: FontWeight.w500,
-              color: _ink,
-            ),
+          child: Column(
+            children: [
+              Text(
+                n,
+                style: TextStyle(
+                  fontFamily: _serif,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w500,
+                  color: _ink,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(l, style: TextStyle(color: _muted, fontSize: 12)),
+            ],
           ),
-          const SizedBox(height: 2),
-          Text(l, style: TextStyle(color: _muted, fontSize: 12)),
-        ],
-      ),
-    );
+        );
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -1083,14 +1012,11 @@ class _QuotePostCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-<<<<<<< HEAD
+    AppSettings.of(context);
     final hasQuote = quote != null && quote!.trim().isNotEmpty;
     final hasCaption = caption != null && caption!.trim().isNotEmpty;
     final mainText = hasQuote ? quote! : (hasCaption ? caption! : _quoteText);
 
-=======
-    AppSettings.of(context);
->>>>>>> front-end_calvin
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Container(
@@ -1112,10 +1038,10 @@ class _QuotePostCard extends StatelessWidget {
                         ? () async {
                             final blocked = await Navigator.of(context)
                                 .push<bool>(
-                                  MaterialPageRoute(
-                                    builder: (_) => const ProfilePage(),
-                                  ),
-                                );
+                              MaterialPageRoute(
+                                builder: (_) => const ProfilePage(),
+                              ),
+                            );
                             if (blocked == true) onBlock?.call();
                           }
                         : null,
@@ -1159,12 +1085,11 @@ class _QuotePostCard extends StatelessWidget {
                                 ],
                               ),
                               const SizedBox(height: 2),
-<<<<<<< HEAD
                               Row(
                                 children: [
                                   Text(
                                     time,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       color: _muted,
                                       fontSize: 12,
                                       letterSpacing: 0.8,
@@ -1173,14 +1098,11 @@ class _QuotePostCard extends StatelessWidget {
                                   ),
                                   if (postStatus == 'privat') ...[
                                     const SizedBox(width: 8),
-                                    const Icon(
-                                      Icons.lock_outline,
-                                      size: 13,
-                                      color: _muted,
-                                    ),
+                                    Icon(Icons.lock_outline,
+                                        size: 13, color: _muted),
                                     const SizedBox(width: 2),
-                                    const Text(
-                                      'Privat',
+                                    Text(
+                                      AppStrings.t('Privat', 'Private'),
                                       style: TextStyle(
                                         color: _muted,
                                         fontSize: 12,
@@ -1188,16 +1110,6 @@ class _QuotePostCard extends StatelessWidget {
                                     ),
                                   ],
                                 ],
-=======
-                              Text(
-                                time,
-                                style: TextStyle(
-                                  color: _muted,
-                                  fontSize: 13,
-                                  letterSpacing: 1.2,
-                                  fontWeight: FontWeight.w600,
-                                ),
->>>>>>> front-end_calvin
                               ),
                             ],
                           ),
@@ -1230,16 +1142,17 @@ class _QuotePostCard extends StatelessWidget {
                   children: [
                     Text(
                       bookName!,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontFamily: _serif,
                         fontSize: 18,
                         fontWeight: FontWeight.w600,
+                        color: _ink,
                       ),
                     ),
                     if (bookAuthor != null && bookAuthor!.isNotEmpty)
                       Text(
                         bookAuthor!,
-                        style: const TextStyle(color: _muted, fontSize: 14),
+                        style: TextStyle(color: _muted, fontSize: 14),
                       ),
                   ],
                 ),
@@ -1263,12 +1176,13 @@ class _QuotePostCard extends StatelessWidget {
                 ),
               ),
             ),
-<<<<<<< HEAD
             if (hasQuote && hasCaption) ...[
               const SizedBox(height: 8),
-              Text(caption!, style: const TextStyle(fontSize: 14, height: 1.7)),
+              Text(
+                caption!,
+                style: TextStyle(fontSize: 14, height: 1.7, color: _ink),
+              ),
             ],
-=======
             const SizedBox(height: 10),
             Container(
               width: double.infinity,
@@ -1292,7 +1206,6 @@ class _QuotePostCard extends StatelessWidget {
               _descText,
               style: TextStyle(fontSize: 14, height: 2.0, color: _p.body),
             ),
->>>>>>> front-end_calvin
             const SizedBox(height: 12),
             const _PostActions(likes: 0, comments: 0),
           ],
@@ -1402,8 +1315,8 @@ class _PostActions extends StatefulWidget {
   final bool showShare;
 
   const _PostActions({required this.likes, this.comments})
-    : commentLabel = null,
-      showShare = true;
+      : commentLabel = null,
+        showShare = true;
 
   @override
   State<_PostActions> createState() => _PostActionsState();
@@ -1564,7 +1477,7 @@ class _Avatar extends StatelessWidget {
   final String? initials;
   final String? imageUrl; // isi bila pakai foto profil asli
   const _Avatar({required this.size, required this.colors, this.initials})
-    : imageUrl = null;
+      : imageUrl = null;
 
   @override
   Widget build(BuildContext context) {
@@ -1597,40 +1510,6 @@ class _Avatar extends StatelessWidget {
                 fontSize: size * 0.34,
               ),
             ),
-    );
-  }
-}
-
-class _Pill extends StatelessWidget {
-  final String label;
-  final Color bg, fg;
-  final bool bold;
-  final double fontSize;
-  const _Pill({
-    required this.label,
-    required this.bg,
-    required this.fg,
-    this.bold = false,
-    this.fontSize = 14,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          color: fg,
-          fontSize: fontSize,
-          fontWeight: bold ? FontWeight.w700 : FontWeight.w500,
-          letterSpacing: 0.5,
-        ),
-      ),
     );
   }
 }
@@ -1689,11 +1568,11 @@ class _HujanCover extends StatelessWidget {
 }
 
 // ═══════════════════════════════════════════════════════════════
-//  4. MENU TITIK TIGA + POPUP LAPORKAN
+//  4. MENU TITIK TIGA + POPUP LAPORKAN / BLOKIR / EDIT / HAPUS
 // ═══════════════════════════════════════════════════════════════
 
 /// Tombol titik tiga di kanan atas postingan.
-/// Saat ditekan muncul menu "Laporkan"; memilihnya membuka popup alasan.
+/// Pemilik postingan melihat Edit & Hapus; pengguna lain melihat Laporkan & Blokir.
 class _PostMenuButton extends StatelessWidget {
   final String author;
   final String handle;
@@ -1737,18 +1616,17 @@ class _PostMenuButton extends StatelessWidget {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       icon: Icon(Icons.more_horiz, color: _muted, size: 24),
       onSelected: (value) => _onSelected(context, value),
-<<<<<<< HEAD
       itemBuilder: (_) {
         if (isOwner) {
-          return const [
+          return [
             PopupMenuItem<String>(
               value: 'edit',
               child: Row(
                 children: [
                   Icon(Icons.edit_outlined, size: 20, color: _ink),
-                  SizedBox(width: 10),
+                  const SizedBox(width: 10),
                   Text(
-                    'Edit postingan',
+                    AppStrings.t('Edit postingan', 'Edit post'),
                     style: TextStyle(
                       color: _ink,
                       fontSize: 15,
@@ -1758,15 +1636,15 @@ class _PostMenuButton extends StatelessWidget {
                 ],
               ),
             ),
-            PopupMenuDivider(height: 1),
+            const PopupMenuDivider(height: 1),
             PopupMenuItem<String>(
               value: 'delete',
               child: Row(
                 children: [
                   Icon(Icons.delete_outline, size: 20, color: _danger),
-                  SizedBox(width: 10),
+                  const SizedBox(width: 10),
                   Text(
-                    'Hapus postingan',
+                    AppStrings.t('Hapus postingan', 'Delete post'),
                     style: TextStyle(
                       color: _danger,
                       fontSize: 15,
@@ -1780,46 +1658,14 @@ class _PostMenuButton extends StatelessWidget {
         }
 
         return [
-          const PopupMenuItem<String>(
+          PopupMenuItem<String>(
             value: 'report',
             child: Row(
               children: [
                 Icon(Icons.flag_outlined, size: 20, color: _danger),
-                SizedBox(width: 10),
+                const SizedBox(width: 10),
                 Text(
-                  'Laporkan postingan',
-=======
-      itemBuilder: (_) => [
-        PopupMenuItem<String>(
-          value: 'report',
-          child: Row(
-            children: [
-              Icon(Icons.flag_outlined, size: 20, color: _danger),
-              const SizedBox(width: 10),
-              Text(
-                AppStrings.t('Laporkan postingan', 'Report post'),
-                style: TextStyle(
-                  color: _danger,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ],
-          ),
-        ),
-        const PopupMenuDivider(height: 1),
-        PopupMenuItem<String>(
-          value: 'block',
-          child: Row(
-            children: [
-              Icon(Icons.block, size: 20, color: _danger),
-              const SizedBox(width: 10),
-              Flexible(
-                child: Text(
-                  AppStrings.t('Blokir $handle', 'Block $handle'),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
->>>>>>> front-end_calvin
+                  AppStrings.t('Laporkan postingan', 'Report post'),
                   style: TextStyle(
                     color: _danger,
                     fontSize: 15,
@@ -1834,14 +1680,14 @@ class _PostMenuButton extends StatelessWidget {
             value: 'block',
             child: Row(
               children: [
-                const Icon(Icons.block, size: 20, color: _danger),
+                Icon(Icons.block, size: 20, color: _danger),
                 const SizedBox(width: 10),
                 Flexible(
                   child: Text(
-                    'Blokir $handle',
+                    AppStrings.t('Blokir $handle', 'Block $handle'),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: _danger,
                       fontSize: 15,
                       fontWeight: FontWeight.w500,
@@ -1907,14 +1753,10 @@ Future<bool?> showBlockDialog(
                   'Postingan $handle tidak akan muncul lagi di linimasamu, dan akun ini '
                       'tidak bisa melihat profil maupun berinteraksi dengan kutipanmu.',
                   'Posts from $handle will no longer appear in your feed, and this account '
-                      'won\'t be able to view your profile or interact with your quotes.',
+                      "won't be able to view your profile or interact with your quotes.",
                 ),
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: _muted,
-                  fontSize: 14,
-                  height: 1.5,
-                ),
+                style: TextStyle(color: _muted, fontSize: 14, height: 1.5),
               ),
               const SizedBox(height: 20),
               Row(
@@ -1964,61 +1806,6 @@ Future<bool?> showBlockDialog(
       ),
     ),
   );
-}
-
-/// Ditampilkan di feed saat semua akun yang ada sudah diblokir.
-class _BlockedNotice extends StatelessWidget {
-  final VoidCallback onReset;
-  const _BlockedNotice({required this.onReset});
-
-  @override
-  Widget build(BuildContext context) {
-    AppSettings.of(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-      child: Container(
-        padding: const EdgeInsets.all(24),
-        decoration: BoxDecoration(
-          color: _card,
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: Column(
-          children: [
-            Icon(Icons.block, size: 30, color: _muted),
-            const SizedBox(height: 10),
-            Text(
-              AppStrings.t('Semua postingan tersembunyi', 'All posts hidden'),
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontFamily: _serif,
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
-                color: _ink,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              AppStrings.t(
-                'Akun yang kamu blokir tidak ditampilkan di linimasa.',
-                'Blocked accounts are not shown in your feed.',
-              ),
-              textAlign: TextAlign.center,
-              style: TextStyle(color: _muted, fontSize: 14),
-            ),
-            const SizedBox(height: 12),
-            TextButton(
-              onPressed: onReset,
-              style: TextButton.styleFrom(foregroundColor: _ink),
-              child: Text(
-                AppStrings.t('Buka blokir semua', 'Unblock all'),
-                style: const TextStyle(fontWeight: FontWeight.w600),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }
 
 class _ReportData {
@@ -2127,13 +1914,9 @@ class _ReportDialogState extends State<_ReportDialog> {
               Text(
                 AppStrings.t(
                   'Pilih alasan kamu melaporkan postingan dari ${widget.author}.',
-                  'Select a reason for reporting ${widget.author}\'s post.',
+                  "Select a reason for reporting ${widget.author}'s post.",
                 ),
-                style: TextStyle(
-                  color: _muted,
-                  fontSize: 14,
-                  height: 1.4,
-                ),
+                style: TextStyle(color: _muted, fontSize: 14, height: 1.4),
               ),
               const SizedBox(height: 12),
               for (int i = 0; i < reasons.length; i++)
@@ -2328,9 +2111,12 @@ class _ShareQuoteSheetState extends State<ShareQuoteSheet> {
   bool _isSubmitting = false;
   String _userName = 'Pengguna';
 
-  final List<_Tag> _tags = [
+  late final List<_Tag> _tags = [
     _Tag(AppStrings.t('#KotaDanKeinginan', '#CityAndLonging')),
-    _Tag(AppStrings.t('Suasana: Kopi & Hujan', 'Mood: Coffee & Rain'), mood: true),
+    _Tag(
+      AppStrings.t('Suasana: Kopi & Hujan', 'Mood: Coffee & Rain'),
+      mood: true,
+    ),
   ];
 
   bool get _isEdit => widget.idPost != null;
@@ -2362,7 +2148,14 @@ class _ShareQuoteSheetState extends State<ShareQuoteSheet> {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
-          const SnackBar(content: Text('Tulis kutipan atau caption dulu ya.')),
+          SnackBar(
+            content: Text(
+              AppStrings.t(
+                'Tulis kutipan atau caption dulu ya.',
+                'Please write a quote or caption first.',
+              ),
+            ),
+          ),
         );
       return;
     }
@@ -2476,29 +2269,19 @@ class _ShareQuoteSheetState extends State<ShareQuoteSheet> {
                   ),
                 ),
                 Text(
-<<<<<<< HEAD
-                  _isEdit ? 'Edit Unggahan' : 'Bagikan Kutipan',
-                  style: const TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w600,
-=======
-                  AppStrings.t('Bagikan Kutipan', 'Share Quote'),
+                  _isEdit
+                      ? AppStrings.t('Edit Unggahan', 'Edit Post')
+                      : AppStrings.t('Bagikan Kutipan', 'Share Quote'),
                   style: TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.w600,
                     color: _ink,
->>>>>>> front-end_calvin
                   ),
                 ),
               ],
             ),
           ),
-<<<<<<< HEAD
-          const Divider(height: 1, color: Color(0xFFE6E5E2)),
-=======
           Divider(height: 1, color: _p.divider),
-          // body
->>>>>>> front-end_calvin
           Flexible(
             child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
@@ -2524,44 +2307,15 @@ class _ShareQuoteSheetState extends State<ShareQuoteSheet> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-<<<<<<< HEAD
                             Text(
                               _userName,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontWeight: FontWeight.w700,
                                 fontSize: 15,
+                                color: _ink,
                               ),
-=======
-                            Row(
-                              children: [
-                                Flexible(
-                                  child: Text(
-                                    'Julian Mahesa',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.w700,
-                                      fontSize: 15,
-                                      color: _ink,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 6),
-                                Flexible(
-                                  child: Text(
-                                    '@julianm',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      color: _muted,
-                                      fontSize: 13,
-                                    ),
-                                  ),
-                                ),
-                              ],
->>>>>>> front-end_calvin
                             ),
                             const SizedBox(height: 4),
                             Container(
@@ -2572,9 +2326,7 @@ class _ShareQuoteSheetState extends State<ShareQuoteSheet> {
                               decoration: BoxDecoration(
                                 color: _chip,
                                 borderRadius: BorderRadius.circular(16),
-                                border: Border.all(
-                                  color: _p.border,
-                                ),
+                                border: Border.all(color: _p.border),
                               ),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
@@ -2695,90 +2447,14 @@ class _ShareQuoteSheetState extends State<ShareQuoteSheet> {
                       enabledBorder: InputBorder.none,
                       focusedBorder: InputBorder.none,
                       contentPadding: EdgeInsets.zero,
-<<<<<<< HEAD
-                      hintText: 'Tulis kutipan atau refleksi bacaanmu…',
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-=======
                       hintText: AppStrings.t(
-                        'Tulis kutipan…',
-                        'Write a quote…',
+                        'Tulis kutipan atau refleksi bacaanmu…',
+                        'Write a quote or reading reflection…',
                       ),
                       hintStyle: TextStyle(color: _muted),
                     ),
                   ),
                   const SizedBox(height: 12),
-                  // related book
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: _card,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: _p.border),
-                    ),
-                    child: Row(
-                      children: [
-                        const _HujanCover(width: 42, height: 63),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Wrap(
-                                crossAxisAlignment: WrapCrossAlignment.center,
-                                spacing: 8,
-                                runSpacing: 4,
-                                children: [
-                                  _Pill(
-                                    label: AppStrings.t(
-                                      'BUKU TERKAIT',
-                                      'RELATED BOOK',
-                                    ),
-                                    bg: _accentBg,
-                                    fg: _accent,
-                                    bold: true,
-                                    fontSize: 11,
-                                  ),
-                                  Text(
-                                    AppStrings.t('Hal. 42', 'p. 42'),
-                                    style: TextStyle(
-                                      color: _muted,
-                                      fontSize: 13,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                'Hujan',
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w600,
-                                  color: _ink,
-                                ),
-                              ),
-                              Text(
-                                'Tere Liye  •  2016',
-                                style: TextStyle(color: _muted, fontSize: 13),
-                              ),
-                            ],
-                          ),
-                        ),
-                        IconButton(
-                          onPressed: () {},
-                          icon: Icon(
-                            Icons.edit_outlined,
-                            color: _muted,
-                            size: 20,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  // tags
->>>>>>> front-end_calvin
                   Wrap(
                     spacing: 8,
                     runSpacing: 6,
@@ -2842,25 +2518,7 @@ class _ShareQuoteSheetState extends State<ShareQuoteSheet> {
               width: double.infinity,
               height: 48,
               child: FilledButton(
-<<<<<<< HEAD
                 onPressed: _isSubmitting ? null : _submitPost,
-=======
-                onPressed: () {
-                  Navigator.pop(context);
-                  ScaffoldMessenger.of(context)
-                    ..hideCurrentSnackBar()
-                    ..showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          AppStrings.t(
-                            'Kutipan berhasil diposting!',
-                            'Quote posted successfully!',
-                          ),
-                        ),
-                      ),
-                    );
-                },
->>>>>>> front-end_calvin
                 style: FilledButton.styleFrom(
                   backgroundColor: _p.surfaceStrong,
                   foregroundColor: _p.onPrimary,
@@ -2868,7 +2526,6 @@ class _ShareQuoteSheetState extends State<ShareQuoteSheet> {
                     borderRadius: BorderRadius.circular(14),
                   ),
                 ),
-<<<<<<< HEAD
                 child: _isSubmitting
                     ? const SizedBox(
                         width: 20,
@@ -2882,7 +2539,9 @@ class _ShareQuoteSheetState extends State<ShareQuoteSheet> {
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Text(
-                            _isEdit ? 'Simpan Perubahan' : 'Kirim Kutipan',
+                            _isEdit
+                                ? AppStrings.t('Simpan Perubahan', 'Save Changes')
+                                : AppStrings.t('Kirim Kutipan', 'Post Quote'),
                             style: const TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w600,
@@ -2892,22 +2551,6 @@ class _ShareQuoteSheetState extends State<ShareQuoteSheet> {
                           const Icon(Icons.arrow_forward, size: 20),
                         ],
                       ),
-=======
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      AppStrings.t('Kirim Kutipan', 'Post Quote'),
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    const Icon(Icons.arrow_forward, size: 20),
-                  ],
-                ),
->>>>>>> front-end_calvin
               ),
             ),
           ),

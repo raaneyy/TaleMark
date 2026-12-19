@@ -1,12 +1,7 @@
-<<<<<<< HEAD
-import 'package:material_ui/material_ui.dart';
-import 'app_theme.dart'; // Import tema yang baru dibuat
-import 'splash_screen.dart'; // Splash screen
-=======
 import 'package:flutter/material.dart';
+
 import 'app_theme.dart';
 import 'splash_screen.dart';
->>>>>>> front-end_calvin
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();

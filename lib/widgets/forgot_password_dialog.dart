@@ -1,5 +1,7 @@
 import 'dart:ui';
-import 'package:material_ui/material_ui.dart';
+
+import 'package:flutter/material.dart';
+
 import '../app_theme.dart';
 import '../l10n/app_strings.dart';
 import 'auth_widgets.dart';
@@ -121,10 +123,7 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
         ];
       case 1:
         return [
-          _label(
-            AppStrings.tr(context, 'Masukkan kode', 'Enter code'),
-            p.ink,
-          ),
+          _label(AppStrings.tr(context, 'Masukkan kode', 'Enter code'), p.ink),
           const SizedBox(height: 8),
           TextFormField(
             key: const ValueKey('code'),

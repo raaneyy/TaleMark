@@ -6,24 +6,15 @@ import 'package:flutter/services.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:image_picker/image_picker.dart';
 
-<<<<<<< HEAD
-import 'services/book_service.dart';
-
-const _bg = Color(0xFFF9F8F5);
-const _ink = Color(0xFF111111);
-const _muted = Color(0xFF6B6B70);
-const _cardBg = Color(0xFFF1F0EE);
-=======
 import 'app_theme.dart';
 import 'l10n/app_strings.dart';
-import 'services/app_settings.dart';
+import 'services/book_service.dart';
 
 AppPalette get _p => AppSettings.instance.palette;
 Color get _bg => _p.bg;
 Color get _ink => _p.ink;
 Color get _muted => _p.muted;
 Color get _cardBg => _p.card;
->>>>>>> front-end_calvin
 const _cameraBg = Color(0xFF1C1C1C);
 const _serif = 'Georgia';
 
@@ -56,10 +47,12 @@ class ScanBookPage extends StatefulWidget {
   State<ScanBookPage> createState() => _ScanBookPageState();
 }
 
-class _ScanBookPageState extends State<ScanBookPage> with SingleTickerProviderStateMixin {
-  late final AnimationController _anim =
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 1600))
-        ..repeat(reverse: true);
+class _ScanBookPageState extends State<ScanBookPage>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _anim = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1600),
+  )..repeat(reverse: true);
 
   late final MobileScannerController _controller = MobileScannerController(
     detectionSpeed: DetectionSpeed.noDuplicates,
@@ -87,18 +80,31 @@ class _ScanBookPageState extends State<ScanBookPage> with SingleTickerProviderSt
     super.dispose();
   }
 
+  void _snack(String message, {Duration? duration}) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          duration: duration ?? const Duration(seconds: 4),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+  }
+
   void _rescan() {
     setState(() {
       _scannedBook = null;
       _currentBarcode = null;
       _isProcessing = false;
     });
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Kamera siap, silakan scan barcode baru…'),
-        duration: Duration(seconds: 1),
-        behavior: SnackBarBehavior.floating,
+    _snack(
+      AppStrings.t(
+        'Kamera siap, silakan scan barcode baru…',
+        'Camera ready, please scan a new barcode…',
       ),
+      duration: const Duration(seconds: 1),
     );
   }
 
@@ -109,33 +115,27 @@ class _ScanBookPageState extends State<ScanBookPage> with SingleTickerProviderSt
       if (image == null) return;
 
       setState(() => _isProcessing = true);
-      final BarcodeCapture? barcodes = await _controller.analyzeImage(image.path);
+      final BarcodeCapture? barcodes =
+          await _controller.analyzeImage(image.path);
       if (barcodes != null && barcodes.barcodes.isNotEmpty) {
-        final code = barcodes.barcodes.first.rawValue ?? barcodes.barcodes.first.displayValue;
+        final code = barcodes.barcodes.first.rawValue ??
+            barcodes.barcodes.first.displayValue;
         if (code != null && code.trim().isNotEmpty) {
           await _handleBarcode(code.trim());
           return;
         }
       }
-      if (mounted) {
-        setState(() => _isProcessing = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Tidak ada barcode yang terdeteksi pada foto tersebut.'),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-      }
+      if (mounted) setState(() => _isProcessing = false);
+      _snack(AppStrings.t(
+        'Tidak ada barcode yang terdeteksi pada foto tersebut.',
+        'No barcode was detected in that photo.',
+      ));
     } catch (e) {
-      if (mounted) {
-        setState(() => _isProcessing = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Gagal menganalisis gambar: $e'),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-      }
+      if (mounted) setState(() => _isProcessing = false);
+      _snack(AppStrings.t(
+        'Gagal menganalisis gambar: $e',
+        'Failed to analyze image: $e',
+      ));
     }
   }
 
@@ -144,29 +144,33 @@ class _ScanBookPageState extends State<ScanBookPage> with SingleTickerProviderSt
     final result = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Ketik Nomor Barcode / ISBN'),
+        title: Text(AppStrings.t(
+          'Ketik Nomor Barcode / ISBN',
+          'Enter Barcode / ISBN',
+        )),
         content: TextField(
           controller: textController,
           autofocus: true,
-          decoration: const InputDecoration(
-            hintText: 'Contoh: 978-6020324784',
+          decoration: InputDecoration(
+            hintText: AppStrings.t('Contoh: 978-6020324784', 'e.g. 978-6020324784'),
             labelText: 'ISBN / Barcode',
-            border: OutlineInputBorder(),
+            border: const OutlineInputBorder(),
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Batal'),
+            child: Text(AppStrings.t('Batal', 'Cancel')),
           ),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: _ink),
             onPressed: () => Navigator.pop(ctx, textController.text.trim()),
-            child: const Text('Cari'),
+            child: Text(AppStrings.t('Cari', 'Search')),
           ),
         ],
       ),
     );
+    textController.dispose();
     if (result != null && result.isNotEmpty) {
       _handleBarcode(result);
     }
@@ -207,10 +211,13 @@ class _ScanBookPageState extends State<ScanBookPage> with SingleTickerProviderSt
         final book = results.first;
         foundBook = ScannedBook(
           publisher: 'OPEN LIBRARY',
-          title: (book['book_name'] ?? 'Buku ISBN $rawCode').toString(),
-          author: (book['author'] ?? 'Penulis Buku').toString(),
-          year:
-              int.tryParse(book['tahun']?.toString() ?? '') ??
+          title: (book['book_name'] ??
+                  AppStrings.t('Buku ISBN $rawCode', 'ISBN Book $rawCode'))
+              .toString(),
+          author: (book['author'] ??
+                  AppStrings.t('Penulis Buku', 'Unknown Author'))
+              .toString(),
+          year: int.tryParse(book['tahun']?.toString() ?? '') ??
               DateTime.now().year,
           pages: int.tryParse(book['page']?.toString() ?? '') ?? 200,
           isbn: rawCode,
@@ -219,35 +226,31 @@ class _ScanBookPageState extends State<ScanBookPage> with SingleTickerProviderSt
         );
       }
     } else {
-      final message =
-          searchResult['message']?.toString() ?? 'Gagal mencari ISBN.';
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
-        );
-      }
+      final message = searchResult['message']?.toString() ??
+          AppStrings.t('Gagal mencari ISBN.', 'Failed to search ISBN.');
+      _snack(message);
       if (searchResult['status_code'] == 422) {
         if (mounted) setState(() => _isProcessing = false);
         return;
       }
     }
 
-    // 2. Gunakan katalog lokal sebagai fallback jika pencarian tidak tersedia.
+    // 2. Katalog lokal sebagai fallback.
     foundBook ??= _lookupLocalCatalog(cleanCode);
 
-    // 3. Fallback ke Open Library langsung jika backend tidak menemukan buku.
+    // 3. Open Library langsung jika backend tidak menemukan buku.
     foundBook ??= await _fetchOnlineBook(cleanCode, rawCode);
 
-    // 4. Tetap tampilkan ISBN agar pengguna dapat menyimpan detail manual.
+    // 4. Tetap tampilkan ISBN agar pengguna bisa menyimpan detail manual.
     foundBook ??= ScannedBook(
-      publisher: 'PUSTAKA UMUM',
-      title: 'Buku ISBN $rawCode',
-      author: 'Penulis Buku',
+      publisher: AppStrings.t('PUSTAKA UMUM', 'GENERAL LIBRARY'),
+      title: AppStrings.t('Buku ISBN $rawCode', 'ISBN Book $rawCode'),
+      author: AppStrings.t('Penulis Buku', 'Unknown Author'),
       year: DateTime.now().year,
       pages: 200,
       isbn: rawCode,
       rating: 4.5,
-      reviews: 'Barcode Terdeteksi',
+      reviews: AppStrings.t('Barcode Terdeteksi', 'Barcode Detected'),
     );
 
     if (mounted) {
@@ -360,7 +363,8 @@ class _ScanBookPageState extends State<ScanBookPage> with SingleTickerProviderSt
       final client = HttpClient();
       client.connectionTimeout = const Duration(seconds: 4);
       final uri = Uri.parse(
-          'https://openlibrary.org/api/books?bibkeys=ISBN:$cleanCode&format=json&jscmd=data');
+        'https://openlibrary.org/api/books?bibkeys=ISBN:$cleanCode&format=json&jscmd=data',
+      );
       final request = await client.getUrl(uri);
       final response = await request.close();
       if (response.statusCode == 200) {
@@ -369,19 +373,23 @@ class _ScanBookPageState extends State<ScanBookPage> with SingleTickerProviderSt
         final bookKey = 'ISBN:$cleanCode';
         if (data.containsKey(bookKey)) {
           final b = data[bookKey] as Map<String, dynamic>;
-          final title = b['title'] as String? ?? 'Buku ($rawCode)';
-          String author = 'Penulis Buku';
+          final title = b['title'] as String? ??
+              AppStrings.t('Buku ($rawCode)', 'Book ($rawCode)');
+          String author = AppStrings.t('Penulis Buku', 'Unknown Author');
           if (b['authors'] != null && (b['authors'] as List).isNotEmpty) {
             author = (b['authors'] as List).first['name'] as String? ?? author;
           }
-          String publisher = 'PENERBIT';
-          if (b['publishers'] != null && (b['publishers'] as List).isNotEmpty) {
-            publisher = (b['publishers'] as List).first['name'] as String? ?? publisher;
+          String publisher = AppStrings.t('PENERBIT', 'PUBLISHER');
+          if (b['publishers'] != null &&
+              (b['publishers'] as List).isNotEmpty) {
+            publisher =
+                (b['publishers'] as List).first['name'] as String? ?? publisher;
           }
-          int pages = (b['number_of_pages'] as num?)?.toInt() ?? 200;
+          final pages = (b['number_of_pages'] as num?)?.toInt() ?? 200;
           int year = DateTime.now().year;
           if (b['publish_date'] != null) {
-            final match = RegExp(r'\b(19\d\d|20\d\d)\b').firstMatch(b['publish_date'].toString());
+            final match = RegExp(r'\b(19\d\d|20\d\d)\b')
+                .firstMatch(b['publish_date'].toString());
             if (match != null) {
               year = int.tryParse(match.group(0)!) ?? year;
             }
@@ -482,7 +490,7 @@ class _ScanBookPageState extends State<ScanBookPage> with SingleTickerProviderSt
     return Stack(
       alignment: Alignment.center,
       children: [
-        // 1. Live Camera Scanner
+        // 1. Live camera
         Positioned.fill(
           child: MobileScanner(
             controller: _controller,
@@ -491,7 +499,7 @@ class _ScanBookPageState extends State<ScanBookPage> with SingleTickerProviderSt
           ),
         ),
 
-        // 2. Vignette gradient di pinggir kamera
+        // 2. Vignette
         Positioned.fill(
           child: IgnorePointer(
             child: Container(
@@ -508,7 +516,7 @@ class _ScanBookPageState extends State<ScanBookPage> with SingleTickerProviderSt
           ),
         ),
 
-        // 3. Central frame dengan brackets dan laser pemindai
+        // 3. Frame pemindai
         Center(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 32),
@@ -519,7 +527,7 @@ class _ScanBookPageState extends State<ScanBookPage> with SingleTickerProviderSt
           ),
         ),
 
-        // 4. Petunjuk di atas area scan
+        // 4. Petunjuk
         Positioned(
           top: 16,
           child: Container(
@@ -532,20 +540,31 @@ class _ScanBookPageState extends State<ScanBookPage> with SingleTickerProviderSt
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.center_focus_strong_outlined, color: Colors.white, size: 16),
+                const Icon(Icons.center_focus_strong_outlined,
+                    color: Colors.white, size: 16),
                 const SizedBox(width: 8),
                 Text(
                   _isProcessing
-                      ? 'Sedang membaca barcode…'
-                      : 'Arahkan kamera ke barcode buku (ISBN)',
-                  style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w500),
+                      ? AppStrings.t(
+                          'Sedang membaca barcode…',
+                          'Reading barcode…',
+                        )
+                      : AppStrings.t(
+                          'Arahkan kamera ke barcode buku (ISBN)',
+                          'Point the camera at the book barcode (ISBN)',
+                        ),
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
               ],
             ),
           ),
         ),
 
-        // 5. Action bar di bawah kamera (Galeri, Ketik ISBN, Putar Kamera)
+        // 5. Action bar
         Positioned(
           bottom: 16,
           left: 0,
@@ -555,17 +574,17 @@ class _ScanBookPageState extends State<ScanBookPage> with SingleTickerProviderSt
             children: [
               _cameraActionButton(
                 icon: Icons.photo_library_outlined,
-                label: 'Galeri',
+                label: AppStrings.t('Galeri', 'Gallery'),
                 onTap: _pickFromGallery,
               ),
               _cameraActionButton(
                 icon: Icons.keyboard_outlined,
-                label: 'Ketik ISBN',
+                label: AppStrings.t('Ketik ISBN', 'Type ISBN'),
                 onTap: _manualIsbnDialog,
               ),
               _cameraActionButton(
                 icon: Icons.flip_camera_ios_outlined,
-                label: 'Putar',
+                label: AppStrings.t('Putar', 'Flip'),
                 onTap: () => _controller.switchCamera(),
               ),
             ],
@@ -610,7 +629,14 @@ class _ScanBookPageState extends State<ScanBookPage> with SingleTickerProviderSt
               child: Icon(icon, color: Colors.white, size: 22),
             ),
             const SizedBox(height: 5),
-            Text(label, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w500)),
+            Text(
+              label,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
           ],
         ),
       ),
@@ -624,17 +650,28 @@ class _ScanBookPageState extends State<ScanBookPage> with SingleTickerProviderSt
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.no_photography_outlined, color: Colors.white70, size: 48),
+            const Icon(Icons.no_photography_outlined,
+                color: Colors.white70, size: 48),
             const SizedBox(height: 12),
-            const Text(
-              'Kamera Tidak Tersedia',
-              style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+            Text(
+              AppStrings.t('Kamera Tidak Tersedia', 'Camera Unavailable'),
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+              ),
             ),
             const SizedBox(height: 6),
             Text(
-              'Pastikan izin kamera aktif, atau gunakan pemindaian dari Galeri / input manual.',
+              AppStrings.t(
+                'Pastikan izin kamera aktif, atau gunakan pemindaian dari Galeri / input manual.',
+                'Make sure camera permission is enabled, or use Gallery / manual input.',
+              ),
               textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 12),
+              style: TextStyle(
+                color: Colors.white.withValues(alpha: 0.7),
+                fontSize: 12,
+              ),
             ),
             const SizedBox(height: 16),
             Wrap(
@@ -645,7 +682,7 @@ class _ScanBookPageState extends State<ScanBookPage> with SingleTickerProviderSt
                 ElevatedButton.icon(
                   onPressed: () => _controller.start(),
                   icon: const Icon(Icons.refresh, size: 16),
-                  label: const Text('Coba Lagi'),
+                  label: Text(AppStrings.t('Coba Lagi', 'Try Again')),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Colors.white,
                     foregroundColor: Colors.black,
@@ -654,14 +691,16 @@ class _ScanBookPageState extends State<ScanBookPage> with SingleTickerProviderSt
                 OutlinedButton.icon(
                   onPressed: _manualIsbnDialog,
                   icon: const Icon(Icons.edit, size: 16),
-                  label: const Text('Ketik Barcode'),
-                  style: OutlinedButton.styleFrom(foregroundColor: Colors.white),
+                  label: Text(AppStrings.t('Ketik Barcode', 'Type Barcode')),
+                  style:
+                      OutlinedButton.styleFrom(foregroundColor: Colors.white),
                 ),
                 OutlinedButton.icon(
                   onPressed: () => _handleBarcode('978-6020324784'),
                   icon: const Icon(Icons.auto_stories, size: 16),
-                  label: const Text('Simulasi (Hujan)'),
-                  style: OutlinedButton.styleFrom(foregroundColor: Colors.white),
+                  label: Text(AppStrings.t('Simulasi (Hujan)', 'Demo (Hujan)')),
+                  style:
+                      OutlinedButton.styleFrom(foregroundColor: Colors.white),
                 ),
               ],
             ),
@@ -676,16 +715,21 @@ class _ScanBookPageState extends State<ScanBookPage> with SingleTickerProviderSt
       alignment: Alignment.center,
       children: [
         Positioned.fill(child: CustomPaint(painter: _BracketsPainter())),
-        // Barcode grafis + kode terbaca
+        // Barcode dekoratif + kode terbaca
         Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            CustomPaint(size: const Size(100, 48), painter: _BarcodePainter()),
+            CustomPaint(
+              size: const Size(100, 48),
+              painter: _BarcodePainter(),
+            ),
             const SizedBox(height: 8),
             Text(
               _currentBarcode ?? 'SCAN ISBN',
               style: TextStyle(
-                color: _currentBarcode != null ? Colors.white : const Color(0xFF8E8E93),
+                color: _currentBarcode != null
+                    ? Colors.white
+                    : const Color(0xFF8E8E93),
                 fontFamily: 'monospace',
                 fontSize: 13,
                 letterSpacing: 1.5,
@@ -694,7 +738,7 @@ class _ScanBookPageState extends State<ScanBookPage> with SingleTickerProviderSt
             ),
           ],
         ),
-        // Garis pemindai merah bergerak
+        // Garis pemindai bergerak
         Positioned.fill(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
@@ -791,13 +835,14 @@ class _ScanBookPageState extends State<ScanBookPage> with SingleTickerProviderSt
             ),
           ),
           const SizedBox(height: 16),
-          // kartu buku
+          // Kartu buku
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
               color: _cardBg,
               borderRadius: BorderRadius.circular(18),
-              border: _p.isDark ? Border.all(color: _p.border, width: 0.8) : null,
+              border:
+                  _p.isDark ? Border.all(color: _p.border, width: 0.8) : null,
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -807,7 +852,6 @@ class _ScanBookPageState extends State<ScanBookPage> with SingleTickerProviderSt
                   width: 68,
                   height: 98,
                   decoration: BoxDecoration(
-                    color: _ink,
                     borderRadius: BorderRadius.circular(6),
                     gradient: const LinearGradient(
                       begin: Alignment.topCenter,
@@ -815,7 +859,11 @@ class _ScanBookPageState extends State<ScanBookPage> with SingleTickerProviderSt
                       colors: [Color(0xFF2C2C2E), Color(0xFF1C1C1E)],
                     ),
                     boxShadow: const [
-                      BoxShadow(color: Color(0x22000000), blurRadius: 5, offset: Offset(0, 2))
+                      BoxShadow(
+                        color: Color(0x22000000),
+                        blurRadius: 5,
+                        offset: Offset(0, 2),
+                      ),
                     ],
                   ),
                   child: const Center(
@@ -860,13 +908,19 @@ class _ScanBookPageState extends State<ScanBookPage> with SingleTickerProviderSt
                         crossAxisAlignment: WrapCrossAlignment.center,
                         spacing: 8,
                         children: [
-                          Text('${b.year}', style: TextStyle(color: _muted, fontSize: 13)),
-                          Text('•', style: TextStyle(color: _muted, fontSize: 10)),
+                          Text('${b.year}',
+                              style: TextStyle(color: _muted, fontSize: 13)),
+                          Text('•',
+                              style: TextStyle(color: _muted, fontSize: 10)),
                           Text(
-                            AppStrings.t('${b.pages} Halaman', '${b.pages} Pages'),
+                            AppStrings.t(
+                              '${b.pages} Halaman',
+                              '${b.pages} Pages',
+                            ),
                             style: TextStyle(color: _muted, fontSize: 13),
                           ),
-                          Text('•', style: TextStyle(color: _muted, fontSize: 10)),
+                          Text('•',
+                              style: TextStyle(color: _muted, fontSize: 10)),
                           Text(
                             b.isbn,
                             style: TextStyle(
@@ -916,12 +970,17 @@ class _ScanBookPageState extends State<ScanBookPage> with SingleTickerProviderSt
               icon: const Icon(Icons.bookmark_add_outlined),
               label: Text(
                 AppStrings.t('Simpan ke Rak Bacaan', 'Save to Reading Shelf'),
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w500,
+                ),
               ),
               style: FilledButton.styleFrom(
                 backgroundColor: _p.surfaceStrong,
                 foregroundColor: _p.onPrimary,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
               ),
             ),
           ),

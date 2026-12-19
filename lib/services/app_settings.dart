@@ -59,7 +59,7 @@ class AppPalette {
   });
 
   bool get isDark => brightness == Brightness.dark;
-
+  
   static const AppPalette paper = AppPalette(
     index: 0,
     brightness: Brightness.light,

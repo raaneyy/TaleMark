@@ -1,9 +1,4 @@
 import 'dart:ui';
-<<<<<<< HEAD
-import 'package:material_ui/material_ui.dart';
-import '../app_theme.dart';
-=======
->>>>>>> front-end_calvin
 
 import 'package:flutter/material.dart';
 
@@ -265,7 +260,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const SizedBox(height: 12),
                 Text(
                   AppStrings.t('Keluar dari akun?', 'Sign out of account?'),
-                  style: AppTheme.serif(size: 26, color: _kInk),
+                  style: TextStyle(
+                    fontFamily: _kSerif,
+                    fontSize: 26,
+                    color: _kInk,
+                  ),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 12),
@@ -496,7 +495,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               [
                 AppStrings.t(
                   'Bersikap sopan dan menghargai pendapat pembaca lain.',
-                  'Be polite and respect other readers\' opinions.',
+                  "Be polite and respect other readers' opinions.",
                 ),
                 AppStrings.t(
                   'Diskusi harus konstruktif dan relevan.',

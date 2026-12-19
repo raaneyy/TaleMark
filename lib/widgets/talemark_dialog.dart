@@ -1,5 +1,7 @@
 import 'dart:ui';
-import 'package:material_ui/material_ui.dart';
+
+import 'package:flutter/material.dart';
+
 import '../app_theme.dart';
 
 /// Template dialog buat TaleMark. Isinya: latar blur, kotak sesuai tema, judul pake font serif, tombol kembali, dan tombol bertumpuk.
@@ -54,10 +56,7 @@ Future<T?> showTaleMarkDialog<T>({
                     textAlign: TextAlign.center,
                   ),
                 ],
-                if (isi != null) ...[
-                  const SizedBox(height: 24),
-                  isi,
-                ],
+                if (isi != null) ...[const SizedBox(height: 24), isi],
                 const SizedBox(height: 24),
                 // Tombol - tombol disusun ke bawah dengan jarak 8
                 for (int i = 0; i < tombol.length; i++) ...[

@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import 'home.dart';
 import 'app_theme.dart';
 import 'l10n/app_strings.dart';
@@ -6,21 +6,19 @@ import 'services/auth_services.dart';
 import 'widgets/auth_widgets.dart';
 
 class RegisterScreen extends StatefulWidget {
-  const RegisterScreen({super.key}); // Konstruktor gaya baru
+  const RegisterScreen({super.key});
 
   @override
-  State<RegisterScreen> createState() => _RegisterScreenState(); // Tipe createState baru
+  State<RegisterScreen> createState() => _RegisterScreenState();
 }
 
 class _RegisterScreenState extends State<RegisterScreen> {
   final GlobalKey<FormState> formKey = GlobalKey<FormState>();
 
-  // Tambahan Controller (termasuk nameController)
   final _nameController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
 
-  // Variabel untuk visibilitas sandi & status loading
   bool _obscure = true;
   bool _hasMinLength = false;
   bool _isLoading = false;
@@ -32,6 +30,18 @@ class _RegisterScreenState extends State<RegisterScreen> {
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
+  }
+
+  String _friendlyError(Object e) {
+    String message = e.toString().replaceFirst('Exception: ', '');
+    if (message.contains('Api10') || message.contains('ApiException: 10')) {
+      message =
+          'Google Sign-In ditolak (Error 10). Tunggu 3 hingga 5 menit hingga Google Cloud tersinkron atau restart aplikasi/HP.';
+    } else if (message.contains('12500')) {
+      message =
+          'Periksa OAuth Consent Screen atau tambahkan email Anda ke Test Users di Google Cloud Console.';
+    }
+    return message;
   }
 
   Future<void> _handleRegister() async {
@@ -72,18 +82,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
     } catch (e) {
       if (!mounted) return;
 
-      String message = e.toString().replaceFirst('Exception: ', '');
-      if (message.contains('Api10') || message.contains('ApiException: 10')) {
-        message =
-            'Google Sign-In ditolak (Error 10). Tunggu 3 hingga 5 menit hingga Google Cloud tersinkron atau restart aplikasi/HP.';
-      } else if (message.contains('12500')) {
-        message =
-            'Periksa OAuth Consent Screen atau tambahkan email Anda ke Test Users di Google Cloud Console.';
-      }
-
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(message),
+          content: Text(_friendlyError(e)),
           backgroundColor: Colors.red.shade800,
           behavior: SnackBarBehavior.floating,
         ),
@@ -106,7 +107,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
       if (!mounted) return;
 
-      final userName = result['user']?['name'] ?? AppStrings.t('Pembaca', 'Reader');
+      final userName =
+          result['user']?['name'] ?? AppStrings.t('Pembaca', 'Reader');
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -128,18 +130,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
     } catch (e) {
       if (!mounted) return;
 
-      String message = e.toString().replaceFirst('Exception: ', '');
-      if (message.contains('Api10') || message.contains('ApiException: 10')) {
-        message =
-            'Google Sign-In ditolak (Error 10). Tunggu 3 hingga 5 menit hingga Google Cloud tersinkron atau restart aplikasi/HP.';
-      } else if (message.contains('12500')) {
-        message =
-            'Periksa OAuth Consent Screen atau tambahkan email Anda ke Test Users di Google Cloud Console.';
-      }
-
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(message),
+          content: Text(_friendlyError(e)),
           backgroundColor: Colors.red.shade800,
           behavior: SnackBarBehavior.floating,
         ),

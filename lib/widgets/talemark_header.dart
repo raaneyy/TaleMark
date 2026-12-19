@@ -1,10 +1,7 @@
-<<<<<<< HEAD
-import 'package:material_ui/material_ui.dart';
-=======
 import 'package:flutter/material.dart';
+
 import '../l10n/app_strings.dart';
 import '../services/app_settings.dart';
->>>>>>> front-end_calvin
 
 /// Header brand TaleMark yang konsisten untuk digunakan di berbagai halaman (Home, Statistik, dsb).
 /// Menampilkan logo TaleMark, teks nama aplikasi, dan tombol notifikasi dengan unread badge.

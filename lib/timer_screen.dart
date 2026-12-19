@@ -1,9 +1,8 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 
 import 'dart:async';
 
 import 'app_theme.dart';
-import 'l10n/app_strings.dart';
 import 'widgets/talemark_dialog.dart';
 
 class TimerScreen extends StatefulWidget {
@@ -21,8 +20,6 @@ class _TimerScreenState extends State<TimerScreen> {
   final int halamanSekarang = 238;
   final int totalHalaman = 304;
   final String estimasiSisa = '~42m left';
-
-  String get _estimasiSisaText => AppStrings.t('Sisa ~42 mnt', '~42m left');
 
   // Data dummy timer
   int targetMenit = 25;
@@ -53,13 +50,8 @@ class _TimerScreenState extends State<TimerScreen> {
       // Kalau waktu sudah habis, jangan mulai lagi
       if (sisaDetik == 0) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              AppStrings.t(
-                'Waktu sudah habis. Tekan ↻ untuk mengulang.',
-                'Time is up. Tap ↻ to restart.',
-              ),
-            ),
+          const SnackBar(
+            content: Text('Waktu sudah habis. Tekan ↻ untuk mengulang.'),
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -79,13 +71,8 @@ class _TimerScreenState extends State<TimerScreen> {
             sedangBerjalan = false;
           });
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                AppStrings.t(
-                  'Sesi membaca selesai! 🎉',
-                  'Reading session finished! 🎉',
-                ),
-              ),
+            const SnackBar(
+              content: Text('Sesi membaca selesai! 🎉'),
               behavior: SnackBarBehavior.floating,
             ),
           );
@@ -121,19 +108,16 @@ class _TimerScreenState extends State<TimerScreen> {
 
     final String? pilihan = await showTaleMarkDialog<String>(
       context: context,
-      judul: AppStrings.t('Akhiri sesi membaca?', 'End reading session?'),
-      pesan: AppStrings.t(
-        'Kamu sudah membaca selama ${formatWaktu(detikDibaca)}.',
-        'You have been reading for ${formatWaktu(detikDibaca)}.',
-      ),
+      judul: 'Akhiri sesi membaca?',
+      pesan: 'Kamu sudah membaca selama ${formatWaktu(detikDibaca)}.',
       tombol: [
         TombolDialogUtama(
-          label: AppStrings.t('Akhiri sesi', 'End session'),
+          label: 'Akhiri sesi',
           icon: Icons.stop_rounded,
           onPressed: () => Navigator.pop(context, 'akhiri'),
         ),
         TombolDialogKedua(
-          label: AppStrings.t('Lanjutkan membaca', 'Continue reading'),
+          label: 'Lanjutkan membaca',
           onPressed: () => Navigator.pop(context, 'lanjut'),
         ),
       ],
@@ -162,13 +146,8 @@ class _TimerScreenState extends State<TimerScreen> {
     // Durasi hanya boleh diganti saat timer tidak berjalan
     if (sedangBerjalan) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            AppStrings.t(
-              'Jeda timer dulu sebelum mengubah durasi',
-              'Pause the timer before changing the duration',
-            ),
-          ),
+        const SnackBar(
+          content: Text('Jeda timer dulu sebelum mengubah durasi'),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -180,11 +159,8 @@ class _TimerScreenState extends State<TimerScreen> {
 
     showTaleMarkDialog(
       context: context,
-      judul: AppStrings.t('Atur durasi membaca', 'Set reading duration'),
-      pesan: AppStrings.t(
-        'Masukkan durasi antara 1 sampai 180 menit.',
-        'Enter a duration between 1 and 180 minutes.',
-      ),
+      judul: 'Atur durasi membaca',
+      pesan: 'Masukkan durasi antara 1 sampai 180 menit.',
       isi: Form(
         key: _durasiFormKey,
         child: TextFormField(
@@ -192,37 +168,25 @@ class _TimerScreenState extends State<TimerScreen> {
           keyboardType: TextInputType.number,
           autofocus: true,
           textAlign: TextAlign.center,
-          decoration: InputDecoration(
-            hintText: AppStrings.t('Contoh: 30', 'Example: 30'),
-            suffixText: AppStrings.t('menit', 'min'),
+          decoration: const InputDecoration(
+            hintText: 'Contoh: 30',
+            suffixText: 'menit',
           ),
           validator: (String? value) {
             if (value == null || value.isEmpty) {
-              return AppStrings.t(
-                'Durasi tidak boleh kosong',
-                'Duration cannot be empty',
-              );
+              return 'Durasi tidak boleh kosong';
             }
             int? menit = int.tryParse(value);
-            if (menit == null) {
-              return AppStrings.t(
-                'Masukkan angka bulat, contoh: 30',
-                'Enter a whole number, e.g. 30',
-              );
-            }
-            if (menit < 1) {
-              return AppStrings.t('Minimal 1 menit', 'Minimum 1 minute');
-            }
-            if (menit > 180) {
-              return AppStrings.t('Maksimal 180 menit', 'Maximum 180 minutes');
-            }
+            if (menit == null) return 'Masukkan angka bulat, contoh: 30';
+            if (menit < 1) return 'Minimal 1 menit';
+            if (menit > 180) return 'Maksimal 180 menit';
             return null;
           },
         ),
       ),
       tombol: [
         TombolDialogUtama(
-          label: AppStrings.t('Simpan', 'Save'),
+          label: 'Simpan',
           onPressed: () {
             if (_durasiFormKey.currentState!.validate()) {
               int menit = int.parse(_durasiController.text);
@@ -235,7 +199,7 @@ class _TimerScreenState extends State<TimerScreen> {
           },
         ),
         TombolDialogKedua(
-          label: AppStrings.t('Batal', 'Cancel'),
+          label: 'Batal',
           onPressed: () => Navigator.pop(context),
         ),
       ],
@@ -244,26 +208,25 @@ class _TimerScreenState extends State<TimerScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final p = AppTheme.of(context);
     return Scaffold(
-      backgroundColor: p.bg,
-      appBar: AppBar(), // tombol back yang panah itu bakal muncul otomatis
+      appBar: AppBar(
+        title: const Text('Timer Membaca', style: TextStyle(fontFamily: 'Georgia', fontSize: 20, fontWeight: FontWeight.w600)),
+        centerTitle: true,
+      ),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: 20),
           child: Column(
             children: [
-              _infoBacaan(p),
+              _infoBacaan(),
               const SizedBox(height: 60),
-              _lingkaranTimer(p),
+              _lingkaranTimer(),
+              const SizedBox(height: 20),
+              _presetDurasi(),
+              const SizedBox(height: 30),
+              _tombolKontrol(),
               const SizedBox(height: 40),
-              _tombolKontrol(p),
-              const SizedBox(height: 40),
-<<<<<<< HEAD
-              // _kartuProgres(),
-=======
-              _kartuProgres(p),
->>>>>>> front-end_calvin
+              _kartuProgres(),
             ],
           ),
         ),
@@ -272,27 +235,24 @@ class _TimerScreenState extends State<TimerScreen> {
   }
 
   // Info buku yang sedang dibaca + suasana
-  Widget _infoBacaan(AppPalette p) {
+  Widget _infoBacaan() {
     return Row(
       children: [
         Expanded(
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
-              color: p.inset,
+              color: AppTheme.fieldColor,
               borderRadius: BorderRadius.circular(20),
             ),
             child: Row(
               children: [
-                Icon(Icons.menu_book_outlined, size: 16, color: p.ink),
+                const Icon(Icons.menu_book_outlined, size: 16),
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
-                    AppStrings.t(
-                      'Membaca: $judulBuku · $penulis',
-                      'Reading: $judulBuku · $penulis',
-                    ),
-                    style: TextStyle(fontSize: 12, color: p.ink),
+                    'Reading: $judulBuku · $penulis',
+                    style: const TextStyle(fontSize: 12),
                     overflow: TextOverflow
                         .ellipsis, // teksnya kalau kepanjangan jadi ...
                   ),
@@ -301,73 +261,63 @@ class _TimerScreenState extends State<TimerScreen> {
             ),
           ),
         ),
-<<<<<<< HEAD
-=======
         const SizedBox(width: 8),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           decoration: BoxDecoration(
-            color: p.inset,
+            color: AppTheme.fieldColor,
             borderRadius: BorderRadius.circular(20),
           ),
           child: Row(
             children: [
-              Icon(Icons.cloud_outlined, size: 16, color: p.muted),
+              Icon(Icons.cloud_outlined, size: 16, color: AppTheme.muted),
               const SizedBox(width: 6),
               Text(
-                AppStrings.t('Hujan Tenang', 'Soft Rain'),
-                style: TextStyle(fontSize: 12, color: p.muted),
+                'Soft Rain',
+                style: TextStyle(fontSize: 12, color: AppTheme.muted),
               ),
             ],
           ),
         ),
->>>>>>> front-end_calvin
       ],
     );
   }
 
   // Lingkaran timer di tengah
-  Widget _lingkaranTimer(AppPalette p) {
+  Widget _lingkaranTimer() {
     return Container(
       width: 230,
       height: 230,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        border: Border.all(color: p.ink, width: 2),
+        border: Border.all(color: Colors.black, width: 2),
       ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Text(
-            AppStrings.t('FOKUS MEMBACA', 'DEEP READING'),
+            'DEEP READING',
             style: TextStyle(
               fontSize: 11,
               letterSpacing: 1,
-              color: p.muted,
+              color: AppTheme.muted,
             ),
           ),
-          Text(
-            formatWaktu(sisaDetik),
-            style: AppTheme.serif(size: 56, color: p.ink),
-          ),
+          Text(formatWaktu(sisaDetik), style: AppTheme.serif(size: 56)),
           InkWell(
             onTap: aturDurasi,
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  AppStrings.t(
-                    'Target: $targetMenit mnt',
-                    'Target: $targetMenit min',
-                  ),
-                  style: TextStyle(
+                  'Target: $targetMenit min',
+                  style: const TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w500,
-                    color: p.ink,
                   ),
                 ),
                 const SizedBox(width: 4),
-                Icon(Icons.edit_outlined, size: 14, color: p.ink),
+                const Icon(Icons.edit_outlined, size: 14),
               ],
             ),
           ),
@@ -376,12 +326,50 @@ class _TimerScreenState extends State<TimerScreen> {
     );
   }
 
-  // Tombol Stop, Pause/Play, Reset
-  Widget _tombolKontrol(AppPalette p) {
+  // Preset durasi cepat
+  Widget _presetDurasi() {
+    const presets = [15, 25, 30, 45, 60];
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        _tombolKecil(p, Icons.stop_outlined, stopTimer),
+        for (final m in presets) ...[
+          GestureDetector(
+            onTap: sedangBerjalan
+                ? null
+                : () {
+                    setState(() {
+                      targetMenit = m;
+                      sisaDetik = m * 60;
+                    });
+                  },
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: targetMenit == m ? Colors.black : AppTheme.fieldColor,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Text(
+                '${m}m',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: targetMenit == m ? Colors.white : Colors.black87,
+                ),
+              ),
+            ),
+          ),
+          if (m != presets.last) const SizedBox(width: 8),
+        ],
+      ],
+    );
+  }
+
+  // Tombol Stop, Pause/Play, Reset
+  Widget _tombolKontrol() {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        _tombolKecil(Icons.stop_outlined, stopTimer),
         const SizedBox(width: 24),
         InkWell(
           onTap: mulaiAtauJeda,
@@ -390,24 +378,24 @@ class _TimerScreenState extends State<TimerScreen> {
             width: 64,
             height: 64,
             decoration: BoxDecoration(
-              color: p.surfaceStrong,
+              color: Colors.black,
               borderRadius: BorderRadius.circular(16),
             ),
             child: Icon(
               sedangBerjalan ? Icons.pause : Icons.play_arrow,
-              color: p.onPrimary,
+              color: Colors.white,
               size: 30,
             ),
           ),
         ),
         const SizedBox(width: 24),
-        _tombolKecil(p, Icons.refresh, resetTimer),
+        _tombolKecil(Icons.refresh, resetTimer),
       ],
     );
   }
 
   // Tombol abu-abu kecil, dipakai dua kali, pas: stop sama reset
-  Widget _tombolKecil(AppPalette p, IconData icon, VoidCallback onTap) {
+  Widget _tombolKecil(IconData icon, VoidCallback onTap) {
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),
@@ -415,18 +403,16 @@ class _TimerScreenState extends State<TimerScreen> {
         width: 48,
         height: 48,
         decoration: BoxDecoration(
-          color: p.inset,
+          color: AppTheme.fieldColor,
           borderRadius: BorderRadius.circular(12),
         ),
-        child: Icon(icon, size: 20, color: p.ink),
+        child: Icon(icon, size: 20),
       ),
     );
   }
-<<<<<<< HEAD
-=======
 
   // kartu progres buku
-  Widget _kartuProgres(AppPalette p) {
+  Widget _kartuProgres() {
     double progres =
         halamanSekarang / totalHalaman; // contohnya kalau 238/304 = 0.78
     int persen = (progres * 100)
@@ -435,15 +421,14 @@ class _TimerScreenState extends State<TimerScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: p.card,
+        color: Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: p.isDark ? Border.all(color: p.border, width: 0.8) : null,
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Sampul buku untuk sementara kotak abu-abu
-          Container(width: 56, height: 76, color: p.inset),
+          Container(width: 56, height: 76, color: AppTheme.fieldColor),
           const SizedBox(width: 16),
           Expanded(
             child: Column(
@@ -452,54 +437,52 @@ class _TimerScreenState extends State<TimerScreen> {
                 Row(
                   children: [
                     Text(
-                      AppStrings.t('BUKU AKTIF', 'ACTIVE CODEX'),
+                      'ACTIVE CODEX',
                       style: TextStyle(
                         fontSize: 11,
                         letterSpacing: 0.8,
-                        color: p.muted,
+                        color: AppTheme.muted,
                       ),
                     ),
                     const Spacer(),
                     Text(
                       '$persen%',
-                      style: TextStyle(
+                      style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w500,
-                        color: p.ink,
                       ),
                     ),
                   ],
                 ),
-                Text(judulBuku, style: AppTheme.serif(size: 20, color: p.ink)),
+                Text(judulBuku, style: AppTheme.serif(size: 20)),
                 Text(
                   '$penulis · $penerbit',
-                  style: TextStyle(fontSize: 12, color: p.muted),
+                  style: TextStyle(fontSize: 12, color: AppTheme.muted),
                 ),
                 const SizedBox(height: 12),
                 LinearProgressIndicator(
                   value: progres,
                   minHeight: 4,
-                  color: p.surfaceStrong,
-                  backgroundColor: p.track,
+                  color: Colors.black,
+                  backgroundColor: AppTheme.fieldColor,
                 ),
                 const SizedBox(height: 8),
                 Row(
                   children: [
                     Text(
-                      AppStrings.t(
-                        'Halaman $halamanSekarang dari $totalHalaman',
-                        'Page $halamanSekarang of $totalHalaman',
-                      ),
-                      style: TextStyle(
+                      'Page $halamanSekarang of $totalHalaman',
+                      style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w500,
-                        color: p.ink,
                       ),
                     ),
                     const Spacer(),
                     Text(
-                      _estimasiSisaText,
-                      style: TextStyle(fontSize: 12, color: p.muted),
+                      estimasiSisa,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: AppTheme.muted,
+                      ),
                     ),
                   ],
                 ),
@@ -510,5 +493,4 @@ class _TimerScreenState extends State<TimerScreen> {
       ),
     );
   }
->>>>>>> front-end_calvin
 }

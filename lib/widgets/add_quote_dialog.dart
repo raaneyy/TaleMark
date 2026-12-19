@@ -1,44 +1,36 @@
 import 'dart:ui';
-<<<<<<< HEAD
-=======
+
 import 'package:flutter/material.dart';
-import '../app_theme.dart';
+
 import '../l10n/app_strings.dart';
->>>>>>> front-end_calvin
+import '../services/app_settings.dart';
 
-import 'package:material_ui/material_ui.dart';
-
+/// Menampilkan dialog untuk menambah kutipan.
+/// Mengembalikan teks kutipan, atau null jika dibatalkan.
 Future<String?> showAddQuoteDialog(
   BuildContext context, {
   String? initialQuote,
-<<<<<<< HEAD
-}) {
-  return showDialog<String>(
-=======
 }) async {
-  final quoteCtrl = TextEditingController(text: initialQuote ?? '');
-  final p = AppTheme.of(context);
-  final kInk = p.ink;
-  final kMuted = p.muted;
-  final kChip = p.inset;
-  final kBorder = p.border;
-
   final result = await showDialog<String>(
->>>>>>> front-end_calvin
     context: context,
     barrierColor: Colors.black38,
     builder: (ctx) => _AddQuoteDialog(initialQuote: initialQuote),
-  ).then((result) {
-    if (result != null && result.isNotEmpty && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Kutipan berhasil disimpan!'),
-          behavior: SnackBarBehavior.floating,
+  );
+
+  if (result != null && result.isNotEmpty && context.mounted) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          AppStrings.t(
+            'Kutipan berhasil disimpan!',
+            'Quote saved successfully!',
+          ),
         ),
-      );
-    }
-    return result;
-  });
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+  return result;
 }
 
 class _AddQuoteDialog extends StatefulWidget {
@@ -51,11 +43,6 @@ class _AddQuoteDialog extends StatefulWidget {
 }
 
 class _AddQuoteDialogState extends State<_AddQuoteDialog> {
-  static const kInk = Color(0xFF111111);
-  static const kMuted = Color(0xFF6B6B70);
-  static const kChip = Color(0xFFF7F7F8);
-  static const kBorder = Color(0xFFE5E5EA);
-
   late final TextEditingController _quoteCtrl;
 
   @override
@@ -72,6 +59,12 @@ class _AddQuoteDialogState extends State<_AddQuoteDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final p = AppSettings.of(context).palette;
+    final kInk = p.ink;
+    final kMuted = p.muted;
+    final kChip = p.inset;
+    final kBorder = p.border;
+
     return BackdropFilter(
       filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
       child: Dialog(
@@ -103,13 +96,8 @@ class _AddQuoteDialogState extends State<_AddQuoteDialog> {
                     ],
                   ),
                   IconButton(
-<<<<<<< HEAD
                     onPressed: () => Navigator.pop(context),
-                    icon: const Icon(Icons.close, size: 20, color: kMuted),
-=======
-                    onPressed: () => Navigator.pop(ctx),
                     icon: Icon(Icons.close, size: 20, color: kMuted),
->>>>>>> front-end_calvin
                     padding: EdgeInsets.zero,
                     constraints: const BoxConstraints(),
                     tooltip: AppStrings.t('Tutup', 'Close'),
@@ -214,28 +202,6 @@ class _AddQuoteDialogState extends State<_AddQuoteDialog> {
           ),
         ),
       ),
-<<<<<<< HEAD
     );
-=======
-    ),
-  );
-
-  quoteCtrl.dispose();
-
-  if (result != null && result.isNotEmpty) {
-    if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            AppStrings.t(
-              'Kutipan berhasil disimpan!',
-              'Quote saved successfully!',
-            ),
-          ),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-    }
->>>>>>> front-end_calvin
   }
 }

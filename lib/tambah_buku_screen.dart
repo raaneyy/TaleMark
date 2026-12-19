@@ -1,11 +1,7 @@
 import 'dart:io';
-import 'dart:convert';
-import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:http/http.dart' as http;
-import 'package:tale_mark/services/auth_services.dart';
 
 import 'app_theme.dart';
 import 'l10n/app_strings.dart';
@@ -23,7 +19,6 @@ class TambahBukuScreen extends StatefulWidget {
 class _TambahBukuScreenState extends State<TambahBukuScreen> {
   final GlobalKey<FormState> formKey = GlobalKey<FormState>();
 
-  // Controller untuk setiap kolom inputan yang nanti diisi
   final _isbnController = TextEditingController();
   final _judulController = TextEditingController();
   final _penulisController = TextEditingController();
@@ -31,12 +26,11 @@ class _TambahBukuScreenState extends State<TambahBukuScreen> {
   final _tahunController = TextEditingController();
   final _halamanController = TextEditingController();
 
-  // Bahasa dari bukunya, cuman bisa milih 1
+  // Bahasa buku, hanya boleh pilih satu
   final List<String> daftarBahasa = ['Bahasa Indonesia', 'English', 'Lainnya'];
   String bahasaTerpilih = 'Bahasa Indonesia';
 
-  // Genre buku, bisa milih lebih dari satu
-  // Ini masih daftar sementara, nanti diganti data dari database
+  // Genre buku, boleh pilih lebih dari satu
   final List<String> daftarGenre = [
     'Fiksi Ilmiah',
     'Fiksi Spekulatif',
@@ -53,12 +47,12 @@ class _TambahBukuScreenState extends State<TambahBukuScreen> {
   ];
   List<String> genreTerpilih = [];
 
-  // Status buku, hanya boleh pilih 1
+  // Status buku, hanya boleh pilih satu
   String statusTerpilih = 'Sedang Dibaca';
-  // Foto sampul yang dipilih pengguna (null berarti belum ada foto)
+
+  // Foto sampul (null berarti belum ada foto)
   File? fotoSampul;
   bool _isSubmitting = false;
-  bool _isSaving = false;
 
   @override
   void dispose() {
@@ -71,18 +65,27 @@ class _TambahBukuScreenState extends State<TambahBukuScreen> {
     super.dispose();
   }
 
+  void _snack(String message, {bool error = false}) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: error ? Colors.red.shade800 : null,
+        ),
+      );
+  }
+
   // Saat tombol Simpan ditekan
   Future<void> simpanBuku() async {
     if (_isSubmitting) return;
     if (!formKey.currentState!.validate()) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Masih ada kolom yang belum diisi dengan benar.',
-          ),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+      _snack(AppStrings.t(
+        'Masih ada kolom yang belum diisi dengan benar.',
+        'Some fields are missing or invalid.',
+      ));
       return;
     }
 
@@ -104,28 +107,19 @@ class _TambahBukuScreenState extends State<TambahBukuScreen> {
       if (!mounted) return;
 
       if (res['success'] == true) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Buku "${_judulController.text.trim()}" berhasil ditambahkan ke library',
-            ),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+        _snack(AppStrings.t(
+          'Buku "${_judulController.text.trim()}" berhasil ditambahkan ke Pustaka',
+          'Book "${_judulController.text.trim()}" added to Library',
+        ));
         Navigator.pop(context, true);
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('${res['message'] ?? 'Gagal menambahkan buku.'}'),
-            backgroundColor: Colors.red.shade800,
-            behavior: SnackBarBehavior.floating,
-          ),
+        _snack(
+          '${res['message'] ?? AppStrings.t('Gagal menambahkan buku.', 'Failed to add book.')}',
+          error: true,
         );
       }
     } finally {
-      if (mounted) {
-        setState(() => _isSubmitting = false);
-      }
+      if (mounted) setState(() => _isSubmitting = false);
     }
   }
 
@@ -134,7 +128,7 @@ class _TambahBukuScreenState extends State<TambahBukuScreen> {
     final p = AppTheme.of(context);
     return Scaffold(
       backgroundColor: p.bg,
-      appBar: AppBar(), // tombol kembali (←) muncul otomatis
+      appBar: AppBar(),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
@@ -167,53 +161,49 @@ class _TambahBukuScreenState extends State<TambahBukuScreen> {
     final picker = ImagePicker();
     final XFile? hasil = await picker.pickImage(
       source: sumber,
-      maxWidth: 1200, // perkecil ukuran supaya tidak terlalu berat
-      imageQuality: 85, // kualitas 85% sudah cukup tajam
+      maxWidth: 1200,
+      imageQuality: 85,
     );
-
-    // Kalau batal, nggak jadi memilih foto, hasilnya null
     if (hasil == null) return;
-
-    setState(() {
-      fotoSampul = File(hasil.path);
-    });
+    setState(() => fotoSampul = File(hasil.path));
   }
 
-  // BAGIAN-BAGIAN TAMPILAN
+  // ───────────── Bagian-bagian tampilan ─────────────
 
   // 1. Kotak info di paling atas
   Widget _kotakInfo() {
+    final p = AppTheme.of(context);
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppTheme.fieldColor,
+        color: p.inset,
         borderRadius: BorderRadius.circular(8),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.menu_book_outlined, size: 20),
+          Icon(Icons.menu_book_outlined, size: 20, color: p.ink),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'TAMBAHKAN BUKU MANUAL',
+                Text(
+                  AppStrings.t('TAMBAH BUKU MANUAL', 'ADD BOOK MANUALLY'),
                   style: TextStyle(
                     fontSize: 11,
                     letterSpacing: 0.8,
                     fontWeight: FontWeight.w500,
+                    color: p.ink,
                   ),
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Buku fisik tidak terdaftar di database? Lengkapi detail karya secara manual agar dapat dimasukkan ke perpustakaan.',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: AppTheme.muted,
-                    height: 1.5,
+                  AppStrings.t(
+                    'Buku fisik tidak terdaftar di database? Lengkapi detail karya secara manual agar dapat dimasukkan ke perpustakaan.',
+                    'Not in the database? Fill in the book details manually to add it to your library.',
                   ),
+                  style: TextStyle(fontSize: 12, color: p.muted, height: 1.5),
                 ),
               ],
             ),
@@ -229,31 +219,23 @@ class _TambahBukuScreenState extends State<TambahBukuScreen> {
       context,
       MaterialPageRoute(builder: (_) => const ScanBookPage()),
     );
-
-    // Kalau pengguna kembali tanpa memindai, hasilnya null.
-    // mounted = halaman ini masih terbuka (belum ditutup pengguna)
     if (hasil == null || !mounted) return;
 
-    setState(() {
-      _isbnController.text = hasil.isbn;
-    });
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('ISBN ${hasil.isbn} berhasil diisi dari hasil pindai'),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
+    setState(() => _isbnController.text = hasil.isbn);
+    _snack(AppStrings.t(
+      'ISBN ${hasil.isbn} berhasil diisi dari hasil pindai',
+      'ISBN ${hasil.isbn} filled from scan result',
+    ));
   }
 
   // 2. Pratinjau sampul buku dan tombol foto
   Widget _pratinjauSampul() {
-    // Kalau kolom masih kosong, tampilkan tulisan contoh
-    String judul = _judulController.text.isEmpty
-        ? 'Judul Buku'
+    final p = AppTheme.of(context);
+    final judul = _judulController.text.isEmpty
+        ? AppStrings.t('Judul Buku', 'Book Title')
         : _judulController.text;
-    String penulis = _penulisController.text.isEmpty
-        ? 'Nama Penulis'
+    final penulis = _penulisController.text.isEmpty
+        ? AppStrings.t('Nama Penulis', 'Author Name')
         : _penulisController.text;
 
     return Column(
@@ -261,40 +243,27 @@ class _TambahBukuScreenState extends State<TambahBukuScreen> {
         Container(
           width: 170,
           height: 250,
-          // Kalau sudah ada foto, jarak dalam dihapus biar foto memenuhi kotak
-          padding: fotoSampul == null
-              ? const EdgeInsets.all(16)
-              : EdgeInsets.zero,
-          clipBehavior: Clip.antiAlias, // foto terpotong otomatis, ngikutin bentuk yang membulat
+          padding: fotoSampul == null ? const EdgeInsets.all(16) : EdgeInsets.zero,
+          clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
-            color: AppTheme.palette.inset,
+            color: p.inset,
             borderRadius: BorderRadius.circular(8),
           ),
           child: fotoSampul != null
-              // Sudah ada foto berarti tampilkan fotonya
               ? Image.file(fotoSampul!, fit: BoxFit.cover)
-              // Belum ada foto berarti tampilkan pratinjau tulisan seperti sebelumnya
               : Column(
                   children: [
                     const SizedBox(height: 16),
-                    Icon(
-                      Icons.photo_camera_outlined,
-                      size: 32,
-                      color: AppTheme.muted,
-                    ),
+                    Icon(Icons.photo_camera_outlined, size: 32, color: p.muted),
                     const SizedBox(height: 4),
                     Text(
-                      'PRATINJAU SAMPUL',
-                      style: TextStyle(
-                        fontSize: 10,
-                        letterSpacing: 1,
-                        color: AppTheme.muted,
-                      ),
+                      AppStrings.t('PRATINJAU SAMPUL', 'COVER PREVIEW'),
+                      style: TextStyle(fontSize: 10, letterSpacing: 1, color: p.muted),
                     ),
                     const Spacer(),
                     Text(
                       judul,
-                      style: AppTheme.serif(size: 20),
+                      style: AppTheme.serif(size: 20, color: p.ink),
                       textAlign: TextAlign.center,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
@@ -302,19 +271,15 @@ class _TambahBukuScreenState extends State<TambahBukuScreen> {
                     const SizedBox(height: 4),
                     Text(
                       penulis,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontStyle: FontStyle.italic,
-                        color: AppTheme.muted,
-                      ),
+                      style: TextStyle(fontSize: 12, fontStyle: FontStyle.italic, color: p.muted),
                       textAlign: TextAlign.center,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                     const Spacer(),
-                    const Text(
-                      'Min. 600 × 900 px',
-                      style: TextStyle(fontSize: 10, color: Color(0xFFB0B0AD)),
+                    Text(
+                      AppStrings.t('Min. 600 × 900 px', 'Min. 600 × 900 px'),
+                      style: TextStyle(fontSize: 10, color: p.muted),
                     ),
                   ],
                 ),
@@ -325,37 +290,32 @@ class _TambahBukuScreenState extends State<TambahBukuScreen> {
           children: [
             _tombolAbu(
               Icons.photo_camera_outlined,
-              'Foto Sampul',
+              AppStrings.t('Foto Sampul', 'Cover Photo'),
               () => ambilFoto(ImageSource.camera),
             ),
             const SizedBox(width: 12),
             _tombolAbu(
               Icons.upload_file_outlined,
-              'Unggah Foto',
+              AppStrings.t('Unggah Foto', 'Upload Photo'),
               () => ambilFoto(ImageSource.gallery),
             ),
           ],
         ),
-        // Tombol hapus hanya muncul kalau sudah ada foto
         if (fotoSampul != null)
           TextButton(
-            onPressed: () {
-              setState(() {
-                fotoSampul = null;
-              });
-            },
-            child: const Text(
-              'Hapus foto',
-              style: TextStyle(color: Colors.red),
+            onPressed: () => setState(() => fotoSampul = null),
+            child: Text(
+              AppStrings.t('Hapus foto', 'Remove photo'),
+              style: const TextStyle(color: Colors.red),
             ),
           ),
       ],
     );
   }
 
-  // Tombol abu-abu berbentuk kapsul, dipakai dua kali, pas: Foto Sampul & Unggah Foto
+  // Tombol abu-abu kapsul (dipakai untuk Foto Sampul & Unggah Foto)
   Widget _tombolAbu(IconData icon, String label, VoidCallback onPressed) {
-    final p = AppTheme.palette;
+    final p = AppTheme.of(context);
     return TextButton.icon(
       onPressed: onPressed,
       icon: Icon(icon, size: 18),
@@ -371,10 +331,10 @@ class _TambahBukuScreenState extends State<TambahBukuScreen> {
 
   // Judul bagian, contoh: "Informasi Utama Karya"
   Widget _judulBagian(String teks) {
-    return Text(teks, style: AppTheme.serif(size: 22));
+    return Text(teks, style: AppTheme.serif(size: 22, color: AppTheme.palette.ink));
   }
 
-  // Label di atas kolom, artinya wajib diisi: true → bakalan muncul tanda * merah
+  // Label di atas kolom. wajib = true menampilkan tanda * merah
   Widget _label(String teks, {bool wajib = false}) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
@@ -389,19 +349,16 @@ class _TambahBukuScreenState extends State<TambahBukuScreen> {
 
   // 3. Informasi Utama Karya
   Widget _bagianInformasiUtama() {
+    final p = AppTheme.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           children: [
-            Expanded(child: _judulBagian('Informasi Utama Karya')),
+            Expanded(child: _judulBagian(AppStrings.t('Informasi Utama Karya', 'Main Book Info'))),
             Text(
-              'WAJIB DIISI *',
-              style: TextStyle(
-                fontSize: 11,
-                letterSpacing: 0.8,
-                color: AppTheme.muted,
-              ),
+              AppStrings.t('WAJIB DIISI *', 'REQUIRED *'),
+              style: TextStyle(fontSize: 11, letterSpacing: 0.8, color: p.muted),
             ),
           ],
         ),
@@ -410,12 +367,12 @@ class _TambahBukuScreenState extends State<TambahBukuScreen> {
         // ISBN (opsional)
         Row(
           children: [
-            Expanded(child: _label('ISBN / Nomor Barcode')),
+            Expanded(child: _label(AppStrings.t('ISBN / Nomor Barcode', 'ISBN / Barcode Number'))),
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: Text(
-                'Opsional',
-                style: TextStyle(fontSize: 12, color: AppTheme.muted),
+                AppStrings.t('Opsional', 'Optional'),
+                style: TextStyle(fontSize: 12, color: p.muted),
               ),
             ),
           ],
@@ -425,28 +382,26 @@ class _TambahBukuScreenState extends State<TambahBukuScreen> {
           autovalidateMode: AutovalidateMode.onUserInteraction,
           keyboardType: TextInputType.number,
           decoration: InputDecoration(
-            hintText: 'Contoh: 978-602-03-8594-5',
+            hintText: AppStrings.t('Contoh: 978-602-03-8594-5', 'e.g. 978-602-03-8594-5'),
             suffixIcon: Padding(
               padding: const EdgeInsets.all(6),
               child: TextButton.icon(
-                onPressed: pindaiIsbn, // buka halaman Pindai
+                onPressed: pindaiIsbn,
                 icon: const Icon(Icons.qr_code_scanner, size: 16),
-                label: const Text('Pindai'),
+                label: Text(AppStrings.t('Pindai', 'Scan')),
                 style: TextButton.styleFrom(
-                  backgroundColor: AppTheme.palette.track,
-                  foregroundColor: AppTheme.palette.ink,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(6),
-                  ),
+                  backgroundColor: p.track,
+                  foregroundColor: p.ink,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
                 ),
               ),
             ),
           ),
           validator: (String? value) {
-            if (value == null || value.isEmpty) return null; // boleh kosong
-            String angka = value.replaceAll('-', '').replaceAll(' ', '');
+            if (value == null || value.isEmpty) return null;
+            final angka = value.replaceAll('-', '').replaceAll(' ', '');
             if (angka.length != 13) {
-              return 'ISBN harus terdiri dari 13 digit';
+              return AppStrings.t('ISBN harus terdiri dari 13 digit', 'ISBN must be 13 digits');
             }
             return null;
           },
@@ -454,17 +409,20 @@ class _TambahBukuScreenState extends State<TambahBukuScreen> {
         const SizedBox(height: 16),
 
         // Judul (wajib)
-        _label('Judul Lengkap Buku', wajib: true),
+        _label(AppStrings.t('Judul Lengkap Buku', 'Full Book Title'), wajib: true),
         TextFormField(
           controller: _judulController,
           autovalidateMode: AutovalidateMode.onUserInteraction,
-          decoration: const InputDecoration(
-            hintText: 'Masukkan judul lengkap beserta subjudul...',
+          decoration: InputDecoration(
+            hintText: AppStrings.t(
+              'Masukkan judul lengkap beserta subjudul...',
+              'Enter the full title including subtitle...',
+            ),
           ),
-          onChanged: (value) => setState(() {}), // perbarui pratinjau sampul
+          onChanged: (_) => setState(() {}),
           validator: (String? value) {
             if (value == null || value.trim().isEmpty) {
-              return 'Judul buku wajib diisi';
+              return AppStrings.t('Judul buku wajib diisi', 'Book title is required');
             }
             return null;
           },
@@ -472,24 +430,24 @@ class _TambahBukuScreenState extends State<TambahBukuScreen> {
         const SizedBox(height: 16),
 
         // Penulis (wajib)
-        _label('Penulis / Pengarang Utama', wajib: true),
+        _label(AppStrings.t('Penulis / Pengarang Utama', 'Author / Main Writer'), wajib: true),
         TextFormField(
           controller: _penulisController,
           autovalidateMode: AutovalidateMode.onUserInteraction,
-          decoration: const InputDecoration(
-            hintText: 'Misal: Pramoedya Ananta Toer',
+          decoration: InputDecoration(
+            hintText: AppStrings.t('Misal: Pramoedya Ananta Toer', 'e.g. Pramoedya Ananta Toer'),
           ),
-          onChanged: (value) => setState(() {}), // perbarui pratinjau sampul
+          onChanged: (_) => setState(() {}),
           validator: (String? value) {
             if (value == null || value.trim().isEmpty) {
-              return 'Nama penulis wajib diisi';
+              return AppStrings.t('Nama penulis wajib diisi', 'Author name is required');
             }
             return null;
           },
         ),
         const SizedBox(height: 16),
 
-        // Penerbit & Tahun Terbit (berdampingan)
+        // Penerbit & Tahun Terbit
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -497,11 +455,11 @@ class _TambahBukuScreenState extends State<TambahBukuScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _label('Penerbit'),
+                  _label(AppStrings.t('Penerbit', 'Publisher')),
                   TextFormField(
                     controller: _penerbitController,
-                    decoration: const InputDecoration(
-                      hintText: 'Gramedia Pustaka',
+                    decoration: InputDecoration(
+                      hintText: AppStrings.t('Gramedia Pustaka', 'Penguin Books'),
                     ),
                   ),
                 ],
@@ -512,21 +470,21 @@ class _TambahBukuScreenState extends State<TambahBukuScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _label('Tahun Terbit'),
+                  _label(AppStrings.t('Tahun Terbit', 'Publication Year')),
                   TextFormField(
                     controller: _tahunController,
                     autovalidateMode: AutovalidateMode.onUserInteraction,
                     keyboardType: TextInputType.number,
                     decoration: const InputDecoration(hintText: '2024'),
                     validator: (String? value) {
-                      if (value == null || value.isEmpty) {
-                        return null; // boleh kosong
+                      if (value == null || value.isEmpty) return null;
+                      final tahun = int.tryParse(value);
+                      final tahunIni = DateTime.now().year;
+                      if (tahun == null) {
+                        return AppStrings.t('Harus berupa angka', 'Must be a number');
                       }
-                      int? tahun = int.tryParse(value);
-                      int tahunIni = DateTime.now().year;
-                      if (tahun == null) return 'Harus berupa angka';
                       if (tahun < 1000 || tahun > tahunIni) {
-                        return 'Tahun tidak valid';
+                        return AppStrings.t('Tahun tidak valid', 'Invalid year');
                       }
                       return null;
                     },
@@ -542,74 +500,74 @@ class _TambahBukuScreenState extends State<TambahBukuScreen> {
 
   // 4. Spesifikasi Fisik & Bacaan
   Widget _bagianSpesifikasi() {
+    final p = AppTheme.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _judulBagian('Spesifikasi Fisik & Bacaan'),
+        _judulBagian(AppStrings.t('Spesifikasi Fisik & Bacaan', 'Physical & Reading Details')),
         const SizedBox(height: 20),
 
         // Total halaman (wajib)
-        _label('Total Halaman', wajib: true),
+        _label(AppStrings.t('Total Halaman', 'Total Pages'), wajib: true),
         TextFormField(
           controller: _halamanController,
           autovalidateMode: AutovalidateMode.onUserInteraction,
           keyboardType: TextInputType.number,
-          decoration: const InputDecoration(
-            hintText: 'Misal: 384',
-            suffixText: 'Hlm',
-            helperText: 'Dibutuhkan untuk sinkronisasi persentase baca dan sesi timer TaleMark.',
+          decoration: InputDecoration(
+            hintText: AppStrings.t('Misal: 384', 'e.g. 384'),
+            suffixText: AppStrings.t('Hlm', 'Pg'),
+            helperText: AppStrings.t(
+              'Dibutuhkan untuk sinkronisasi persentase baca dan sesi timer TaleMark.',
+              'Needed to sync reading percentage and TaleMark timer sessions.',
+            ),
             helperMaxLines: 2,
           ),
           validator: (String? value) {
             if (value == null || value.isEmpty) {
-              return 'Total halaman wajib diisi';
+              return AppStrings.t('Total halaman wajib diisi', 'Total pages is required');
             }
-            int? halaman = int.tryParse(value);
-            if (halaman == null) return 'Masukkan angka bulat, contoh: 384';
-            if (halaman < 1) return 'Minimal 1 halaman';
-            if (halaman > 5000) return 'Maksimal 5000 halaman';
+            final halaman = int.tryParse(value);
+            if (halaman == null) {
+              return AppStrings.t('Masukkan angka bulat, contoh: 384', 'Enter a whole number, e.g. 384');
+            }
+            if (halaman < 1) return AppStrings.t('Minimal 1 halaman', 'Minimum 1 page');
+            if (halaman > 5000) return AppStrings.t('Maksimal 5000 halaman', 'Maximum 5000 pages');
             return null;
           },
         ),
         const SizedBox(height: 20),
 
-        // Bahasa (pilih 1)
-        _label('Bahasa Teks'),
+        // Bahasa (pilih satu)
+        _label(AppStrings.t('Bahasa Teks', 'Text Language')),
         Wrap(
           spacing: 8,
           runSpacing: 8,
           children: [
-            for (String bahasa in daftarBahasa)
+            for (final bahasa in daftarBahasa)
               ChoiceChip(
                 label: Text(bahasa),
                 selected: bahasaTerpilih == bahasa,
-                onSelected: (value) {
-                  setState(() {
-                    bahasaTerpilih = bahasa;
-                  });
-                },
+                onSelected: (_) => setState(() => bahasaTerpilih = bahasa),
                 showCheckmark: false,
-                selectedColor: AppTheme.palette.surfaceStrong,
-                backgroundColor: AppTheme.palette.inset,
+                selectedColor: p.surfaceStrong,
+                backgroundColor: p.inset,
                 side: BorderSide.none,
                 shape: const StadiumBorder(),
                 labelStyle: TextStyle(
-                  color: bahasaTerpilih == bahasa
-                      ? AppTheme.palette.onPrimary
-                      : AppTheme.palette.ink,
+                  color: bahasaTerpilih == bahasa ? p.onPrimary : p.ink,
                 ),
               ),
           ],
         ),
         const SizedBox(height: 20),
 
-        // Genre (boleh lebih dari 1)
-        _label('Genre / Tema Sastra'),
+        // Genre (boleh lebih dari satu)
+        _label(AppStrings.t('Genre / Tema Sastra', 'Genre / Literary Theme')),
         Wrap(
           spacing: 8,
           runSpacing: 8,
           children: [
-            for (String genre in daftarGenre)
+            for (final genre in daftarGenre)
               FilterChip(
                 label: Text(genre),
                 selected: genreTerpilih.contains(genre),
@@ -622,9 +580,9 @@ class _TambahBukuScreenState extends State<TambahBukuScreen> {
                     }
                   });
                 },
-                selectedColor: AppTheme.palette.selectedTileBg,
-                backgroundColor: AppTheme.palette.inset,
-                labelStyle: TextStyle(color: AppTheme.palette.ink),
+                selectedColor: p.selectedTileBg,
+                backgroundColor: p.inset,
+                labelStyle: TextStyle(color: p.ink),
                 side: BorderSide.none,
                 shape: const StadiumBorder(),
               ),
@@ -639,9 +597,9 @@ class _TambahBukuScreenState extends State<TambahBukuScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _judulBagian('Status Buku'),
+        _judulBagian(AppStrings.t('Status Buku', 'Book Status')),
         const SizedBox(height: 16),
-        _label('Tambahkan di Perpustakaan'),
+        _label(AppStrings.t('Tambahkan di Pustaka', 'Add to Library')),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -649,6 +607,7 @@ class _TambahBukuScreenState extends State<TambahBukuScreen> {
               child: _kartuStatus(
                 Icons.menu_book_outlined,
                 'Sedang Dibaca',
+                AppStrings.t('Sedang Dibaca', 'Reading'),
                 null,
               ),
             ),
@@ -657,6 +616,7 @@ class _TambahBukuScreenState extends State<TambahBukuScreen> {
               child: _kartuStatus(
                 Icons.bookmark_add_outlined,
                 'Akan Dibaca (TBR)',
+                AppStrings.t('Ingin Dibaca', 'Want to Read'),
                 null,
               ),
             ),
@@ -669,31 +629,27 @@ class _TambahBukuScreenState extends State<TambahBukuScreen> {
               child: _kartuStatus(
                 Icons.check_circle_outline,
                 'Sudah Selesai',
-                'Arsip catatan & rating',
+                AppStrings.t('Selesai', 'Finished'),
+                AppStrings.t('Arsip catatan & rating', 'Archive notes & rating'),
               ),
             ),
             const SizedBox(width: 8),
-            const Expanded(
-              child: SizedBox(),
-            ), // ruang kosong biar lebarnya sama
+            const Expanded(child: SizedBox()),
           ],
         ),
       ],
     );
   }
 
-  // Kartu pilihan status (dipakai 3x)
-  Widget _kartuStatus(IconData icon, String label, String? keterangan) {
-    final p = AppTheme.palette;
-    bool dipilih = statusTerpilih == label;
-    Color warnaTeks = dipilih ? p.onPrimary : p.ink;
+  // Kartu pilihan status. value = nilai yang disimpan ke backend,
+  // label = teks yang tampil di layar.
+  Widget _kartuStatus(IconData icon, String value, String label, String? keterangan) {
+    final p = AppTheme.of(context);
+    final dipilih = statusTerpilih == value;
+    final warnaTeks = dipilih ? p.onPrimary : p.ink;
 
     return InkWell(
-      onTap: () {
-        setState(() {
-          statusTerpilih = label;
-        });
-      },
+      onTap: () => setState(() => statusTerpilih = value),
       borderRadius: BorderRadius.circular(8),
       child: Container(
         padding: const EdgeInsets.all(12),
@@ -712,9 +668,7 @@ class _TambahBukuScreenState extends State<TambahBukuScreen> {
                 keterangan,
                 style: TextStyle(
                   fontSize: 11,
-                  color: dipilih
-                      ? p.onPrimary.withAlpha(190)
-                      : p.muted,
+                  color: dipilih ? p.onPrimary.withAlpha(190) : p.muted,
                 ),
               ),
           ],
@@ -724,39 +678,30 @@ class _TambahBukuScreenState extends State<TambahBukuScreen> {
   }
 
   // 6. Tombol Simpan
-
   Widget _tombolSimpan() {
-    final p = AppTheme.palette;
+    final p = AppTheme.of(context);
     return ElevatedButton.icon(
-<<<<<<< HEAD
       onPressed: _isSubmitting ? null : simpanBuku,
       icon: _isSubmitting
-          ? const SizedBox(
+          ? SizedBox(
               width: 18,
               height: 18,
               child: CircularProgressIndicator(
                 strokeWidth: 2,
-                color: Colors.white,
+                color: p.onPrimary,
               ),
             )
           : const Icon(Icons.bookmark_border),
-      label: Text(_isSubmitting ? 'Menyimpan...' : 'Simpan & Tambahkan ke Library'),
-      style: ElevatedButton.styleFrom(shape: const StadiumBorder()),
-=======
-      onPressed: simpanBuku,
-      icon: const Icon(Icons.bookmark_border),
       label: Text(
-        AppStrings.t(
-          'Simpan & Tambahkan ke Pustaka',
-          'Save & Add to Library',
-        ),
+        _isSubmitting
+            ? AppStrings.t('Menyimpan...', 'Saving...')
+            : AppStrings.t('Simpan & Tambahkan ke Pustaka', 'Save & Add to Library'),
       ),
       style: ElevatedButton.styleFrom(
         backgroundColor: p.surfaceStrong,
         foregroundColor: p.onPrimary,
         shape: const StadiumBorder(),
       ),
->>>>>>> front-end_calvin
     );
   }
 }

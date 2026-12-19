@@ -1,10 +1,6 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import '../app_theme.dart';
-<<<<<<< HEAD
-
-=======
 import '../l10n/app_strings.dart';
->>>>>>> front-end_calvin
 
 /// Label di atas field. small = true untuk gaya "EMAIL" (kapital kecil).
 class FieldLabel extends StatelessWidget {
@@ -121,14 +117,14 @@ class PasswordRequirement extends StatelessWidget {
         ),
         const SizedBox(width: 4),
         Text(
-          AppStrings.tr(context, 'Min. 8 karakter', 'Min. 8 characters'),
+          AppStrings.t('Min. 8 karakter', 'Min. 8 characters'),
           style: TextStyle(fontSize: 11, color: color),
         ),
         const SizedBox(width: 10),
         Icon(Icons.shield_outlined, size: 13, color: p.muted),
         const SizedBox(width: 4),
         Text(
-          AppStrings.tr(context, 'Aman & terenkripsi', 'Secure & encrypted'),
+          AppStrings.t('Aman & terenkripsi', 'Secure & encrypted'),
           style: TextStyle(fontSize: 11, color: p.muted),
         ),
       ],

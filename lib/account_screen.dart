@@ -1,9 +1,5 @@
-<<<<<<< HEAD
-import 'package:material_ui/material_ui.dart';
-=======
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
->>>>>>> front-end_calvin
 
 import 'app_theme.dart';
 import 'l10n/app_strings.dart';
@@ -41,79 +37,6 @@ void main() {
 }
 
 BoxDecoration _cardDecoration() => BoxDecoration(
-<<<<<<< HEAD
-  color: _kCard,
-  borderRadius: BorderRadius.circular(16),
-  boxShadow: [
-    BoxShadow(
-      color: Colors.black.withAlpha(10),
-      blurRadius: 12,
-      offset: const Offset(0, 2),
-    ),
-  ],
-);
-
-// ─────────────────────── Data profil & feed (dummy) ───────────────────────
-const _kName = 'Reader';
-final _kHandle = '@${_kName.toLowerCase().replaceAll(' ', '')}';
-const _kBio =
-    'Collecting editions, marginalia, and quiet hours. 34 books read this year.';
-
-enum _PostKind { finished, notes }
-
-class _FeedPost {
-  final _PostKind kind;
-  final String time; // '2 hours ago'
-  final String detail; // 'Milan, Italy' atau 'Page 112'
-  final String bookTitle;
-  final String author;
-  final double rating; // dipakai untuk post "finished"
-  final String? coverAsset;
-  final String text; // ulasan atau kutipan
-  final String? marginalia; // catatan tepi (post "notes")
-  final int likes;
-  final int comments;
-
-  const _FeedPost({
-    required this.kind,
-    required this.time,
-    required this.detail,
-    required this.bookTitle,
-    required this.author,
-    required this.text,
-    this.coverAsset,
-    this.rating = 0,
-    this.marginalia,
-    this.likes = 0,
-    this.comments = 0,
-  });
-}
-
-const List<_FeedPost> _posts = [
-  _FeedPost(
-    kind: _PostKind.finished,
-    time: '2 hours ago',
-    detail: 'page 112',
-    bookTitle: 'Bumi Manusia',
-    author: 'Pramoedya Ananta Toer',
-    coverAsset: 'assets/images/bumi_manusia.jpg',
-    rating: 5.0,
-    text: 'Buku yang sangat membuka mata tentang sejarah dan budaya Indonesia. Sangat direkomendasikan untuk dibaca.',
-    likes: 42,
-    comments: 9,
-  ),
-  _FeedPost(
-    kind: _PostKind.notes,
-    time: '5 hours ago',
-    detail: 'Page 112',
-    bookTitle: 'Sapiens: A Brief History of Humankind',
-    author: 'Yuval Noah Harari',
-    coverAsset: 'assets/images/sapiens.jpg',
-    text: 'Manusia adalah makhluk yang luar biasa kompleks. Buku ini memberikan wawasan mendalam tentang evolusi dan sejarah umat manusia.',
-    marginalia: 'Penting untuk memahami konteks sejarah agar tidak mengulang kesalahan yang sama.',
-  ),
-];
-=======
       color: _kCard,
       borderRadius: BorderRadius.circular(16),
       border: _p.isDark ? Border.all(color: _p.border, width: 0.8) : null,
@@ -127,7 +50,6 @@ const List<_FeedPost> _posts = [
               ),
             ],
     );
->>>>>>> front-end_calvin
 
 // ─────────────────────── Account Screen ───────────────────────
 class AccountScreen extends StatefulWidget {
@@ -258,7 +180,8 @@ class _AccountScreenState extends State<AccountScreen> {
   void _openSettings() {
     final displayName = _profile?.name ?? _fallbackName ?? 'Agustina';
     final displayHandle = _profile?.handle ?? '@agussmahtuah';
-    final initial = _profile?.initial ?? (displayName.isNotEmpty ? displayName[0].toUpperCase() : 'A');
+    final initial = _profile?.initial ??
+        (displayName.isNotEmpty ? displayName[0].toUpperCase() : 'A');
 
     Navigator.push(
       context,
@@ -333,7 +256,11 @@ class _AccountScreenState extends State<AccountScreen> {
                       Text(
                         _error!,
                         textAlign: TextAlign.center,
-                        style: TextStyle(fontFamily: _kSans, fontSize: 13, color: _kBody),
+                        style: TextStyle(
+                          fontFamily: _kSans,
+                          fontSize: 13,
+                          color: _kBody,
+                        ),
                       ),
                       const SizedBox(height: 12),
                       TextButton(
@@ -356,7 +283,11 @@ class _AccountScreenState extends State<AccountScreen> {
                         'Belum ada postingan di linimasa.',
                         'No posts in your feed yet.',
                       ),
-                      style: TextStyle(fontFamily: _kSans, fontSize: 14, color: _kMuted),
+                      style: TextStyle(
+                        fontFamily: _kSans,
+                        fontSize: 14,
+                        color: _kMuted,
+                      ),
                     ),
                   ),
                 )
@@ -410,7 +341,8 @@ class _ProfileCard extends StatelessWidget {
             'Mengoleksi edisi buku, catatan pinggir, dan waktu membaca yang tenang.',
             'Collecting editions, marginalia, and quiet hours.',
           );
-    final initial = profile?.initial ?? (displayName.isNotEmpty ? displayName[0].toUpperCase() : 'U');
+    final initial = profile?.initial ??
+        (displayName.isNotEmpty ? displayName[0].toUpperCase() : 'U');
     final unread = profile?.unreadNotificationsCount ?? 0;
 
     return Container(
@@ -429,39 +361,6 @@ class _ProfileCard extends StatelessWidget {
               ),
               const SizedBox(width: 16),
               Expanded(
-<<<<<<< HEAD
-                child: FutureBuilder<String?>(
-                  future: AuthService.getUserName(),
-                  builder: (context, snapshot) {
-                    final displayName = (snapshot.data != null && snapshot.data!.isNotEmpty)
-                        ? snapshot.data!
-                        : _kName;
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          displayName,
-                          style: const TextStyle(
-                            fontFamily: _kSerif,
-                            fontSize: 22,
-                            fontWeight: FontWeight.w500,
-                            color: _kInk,
-                            height: 1.1,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          _kHandle,
-                          style: const TextStyle(
-                            fontFamily: _kSans,
-                            fontSize: 12.5,
-                            color: _kMuted,
-                          ),
-                        ),
-                      ],
-                    );
-                  },
-=======
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -485,7 +384,6 @@ class _ProfileCard extends StatelessWidget {
                       ),
                     ),
                   ],
->>>>>>> front-end_calvin
                 ),
               ),
               Stack(
@@ -654,7 +552,11 @@ class _Avatar extends StatelessWidget {
           Positioned.fill(
             child: ClipOval(
               child: avatarUrl != null && avatarUrl!.isNotEmpty
-                  ? Image.network(avatarUrl!, fit: BoxFit.cover, errorBuilder: (_, _, _) => fallback)
+                  ? Image.network(
+                      avatarUrl!,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => fallback,
+                    )
                   : fallback,
             ),
           ),
@@ -818,7 +720,8 @@ class _FeedCardState extends State<_FeedCard> {
       await Clipboard.setData(ClipboardData(text: text));
       if (!mounted) return;
       widget.onUpdated(post.copyWith(
-        sharesCount: (data['shares_count'] as num?)?.toInt() ?? post.sharesCount + 1,
+        sharesCount:
+            (data['shares_count'] as num?)?.toInt() ?? post.sharesCount + 1,
       ));
       _snack(
         AppStrings.t(
@@ -949,8 +852,8 @@ class _FeedCardState extends State<_FeedCard> {
                             i < post.rating.floor()
                                 ? Icons.star_rounded
                                 : (i < post.rating
-                                      ? Icons.star_half_rounded
-                                      : Icons.star_border_rounded),
+                                    ? Icons.star_half_rounded
+                                    : Icons.star_border_rounded),
                             size: 16,
                             color: _kInk,
                           ),
@@ -987,7 +890,9 @@ class _FeedCardState extends State<_FeedCard> {
       Row(
         children: [
           _ActionButton(
-            icon: post.isLiked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+            icon: post.isLiked
+                ? Icons.favorite_rounded
+                : Icons.favorite_border_rounded,
             label: '${post.likesCount}',
             onTap: _toggleLike,
           ),
@@ -999,7 +904,9 @@ class _FeedCardState extends State<_FeedCard> {
           ),
           const SizedBox(width: 22),
           _ActionButton(
-            icon: post.isBookmarked ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
+            icon: post.isBookmarked
+                ? Icons.bookmark_rounded
+                : Icons.bookmark_border_rounded,
             onTap: _toggleBookmark,
           ),
           const Spacer(),
@@ -1064,7 +971,9 @@ class _FeedCardState extends State<_FeedCard> {
                   child: Padding(
                     padding: const EdgeInsets.all(4),
                     child: Icon(
-                      post.isBookmarked ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
+                      post.isBookmarked
+                          ? Icons.bookmark_rounded
+                          : Icons.bookmark_border_rounded,
                       size: 20,
                       color: _kInk,
                     ),
@@ -1160,7 +1069,12 @@ class _NotificationsSheetState extends State<_NotificationsSheet> {
                 Expanded(
                   child: Text(
                     AppStrings.t('Notifikasi', 'Notifications'),
-                    style: TextStyle(fontFamily: _kSerif, fontSize: 24, fontWeight: FontWeight.w500, color: _kInk),
+                    style: TextStyle(
+                      fontFamily: _kSerif,
+                      fontSize: 24,
+                      fontWeight: FontWeight.w500,
+                      color: _kInk,
+                    ),
                   ),
                 ),
                 TextButton(
@@ -1183,7 +1097,10 @@ class _NotificationsSheetState extends State<_NotificationsSheet> {
                 padding: const EdgeInsets.all(24),
                 child: Center(
                   child: Text(
-                    AppStrings.t('Belum ada notifikasi.', 'No notifications yet.'),
+                    AppStrings.t(
+                      'Belum ada notifikasi.',
+                      'No notifications yet.',
+                    ),
                     style: TextStyle(color: _kMuted),
                   ),
                 ),
@@ -1194,7 +1111,8 @@ class _NotificationsSheetState extends State<_NotificationsSheet> {
                 child: ListView.separated(
                   shrinkWrap: true,
                   itemCount: _items.length,
-                  separatorBuilder: (_, _) => Divider(height: 1, color: _p.divider),
+                  separatorBuilder: (_, _) =>
+                      Divider(height: 1, color: _p.divider),
                   itemBuilder: (_, i) {
                     final n = _items[i];
                     return ListTile(
@@ -1204,12 +1122,15 @@ class _NotificationsSheetState extends State<_NotificationsSheet> {
                         style: TextStyle(
                           fontFamily: _kSans,
                           fontSize: 14,
-                          fontWeight: n.isRead ? FontWeight.w400 : FontWeight.w600,
+                          fontWeight:
+                              n.isRead ? FontWeight.w400 : FontWeight.w600,
                           color: _kInk,
                         ),
                       ),
                       subtitle: Text(
-                        n.body != null && n.body!.isNotEmpty ? '${n.body} · ${n.timeAgo}' : n.timeAgo,
+                        n.body != null && n.body!.isNotEmpty
+                            ? '${n.body} · ${n.timeAgo}'
+                            : n.timeAgo,
                         style: TextStyle(fontSize: 12, color: _kMuted),
                       ),
                       trailing: n.isRead
@@ -1217,11 +1138,15 @@ class _NotificationsSheetState extends State<_NotificationsSheet> {
                           : Container(
                               width: 8,
                               height: 8,
-                              decoration: BoxDecoration(color: _kInk, shape: BoxShape.circle),
+                              decoration: BoxDecoration(
+                                color: _kInk,
+                                shape: BoxShape.circle,
+                              ),
                             ),
                       onTap: () async {
                         if (!n.isRead) {
-                          final unread = await AccountService.markNotificationRead(n.id);
+                          final unread =
+                              await AccountService.markNotificationRead(n.id);
                           widget.onUnreadChanged(unread);
                           _load();
                         }
@@ -1309,7 +1234,11 @@ class _CommentsSheetState extends State<_CommentsSheet> {
                 Expanded(
                   child: Text(
                     AppStrings.t('Komentar', 'Comments'),
-                    style: TextStyle(fontFamily: _kSerif, fontSize: 22, color: _kInk),
+                    style: TextStyle(
+                      fontFamily: _kSerif,
+                      fontSize: 22,
+                      color: _kInk,
+                    ),
                   ),
                 ),
                 IconButton(
@@ -1351,9 +1280,22 @@ class _CommentsSheetState extends State<_CommentsSheet> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('${c.userName} · ${c.timeAgo}', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _kInk)),
+                              Text(
+                                '${c.userName} · ${c.timeAgo}',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: _kInk,
+                                ),
+                              ),
                               const SizedBox(height: 2),
-                              Text(c.body, style: TextStyle(fontSize: 13.5, color: _kBody)),
+                              Text(
+                                c.body,
+                                style: TextStyle(
+                                  fontSize: 13.5,
+                                  color: _kBody,
+                                ),
+                              ),
                             ],
                           ),
                         ),
@@ -1370,12 +1312,21 @@ class _CommentsSheetState extends State<_CommentsSheet> {
                     controller: _controller,
                     style: TextStyle(color: _kInk),
                     decoration: InputDecoration(
-                      hintText: AppStrings.t('Tulis komentar...', 'Write a comment...'),
+                      hintText: AppStrings.t(
+                        'Tulis komentar...',
+                        'Write a comment...',
+                      ),
                       hintStyle: TextStyle(color: _kMuted),
                       filled: true,
                       fillColor: _kInset,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 10,
+                      ),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide.none,
+                      ),
                     ),
                   ),
                 ),
@@ -1445,7 +1396,10 @@ class _FollowListSheetState extends State<_FollowListSheet> {
             ),
             const SizedBox(height: 12),
             if (_loading)
-              Padding(padding: const EdgeInsets.all(24), child: Center(child: CircularProgressIndicator(color: _kInk)))
+              Padding(
+                padding: const EdgeInsets.all(24),
+                child: Center(child: CircularProgressIndicator(color: _kInk)),
+              )
             else if (_users.isEmpty)
               Padding(
                 padding: const EdgeInsets.all(24),
@@ -1467,8 +1421,19 @@ class _FollowListSheetState extends State<_FollowListSheet> {
                     return ListTile(
                       contentPadding: EdgeInsets.zero,
                       leading: _Avatar(size: 40, initial: u.initial),
-                      title: Text(u.name, style: TextStyle(fontWeight: FontWeight.w600, color: _kInk)),
-                      subtitle: u.handle != null ? Text(u.handle!, style: TextStyle(color: _kMuted, fontSize: 12)) : null,
+                      title: Text(
+                        u.name,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          color: _kInk,
+                        ),
+                      ),
+                      subtitle: u.handle != null
+                          ? Text(
+                              u.handle!,
+                              style: TextStyle(color: _kMuted, fontSize: 12),
+                            )
+                          : null,
                       trailing: TextButton(
                         onPressed: () async {
                           await AccountService.toggleFollow(u.id);
@@ -1569,7 +1534,10 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
               labelStyle: TextStyle(color: _kMuted),
               filled: true,
               fillColor: _kInset,
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide.none,
+              ),
             ),
           ),
           const SizedBox(height: 12),
@@ -1577,11 +1545,15 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
             controller: _usernameC,
             style: TextStyle(color: _kInk),
             decoration: InputDecoration(
-              labelText: AppStrings.t('Username (tanpa @)', 'Username (without @)'),
+              labelText:
+                  AppStrings.t('Username (tanpa @)', 'Username (without @)'),
               labelStyle: TextStyle(color: _kMuted),
               filled: true,
               fillColor: _kInset,
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide.none,
+              ),
             ),
           ),
           const SizedBox(height: 12),
@@ -1594,7 +1566,10 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
               labelStyle: TextStyle(color: _kMuted),
               filled: true,
               fillColor: _kInset,
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide.none,
+              ),
             ),
           ),
           if (_error != null) ...[
@@ -1636,9 +1611,17 @@ class _MiniCover extends StatelessWidget {
     if (cover == null || cover!.isEmpty) {
       imageWidget = placeholder;
     } else if (cover!.startsWith('http')) {
-      imageWidget = Image.network(cover!, fit: BoxFit.cover, errorBuilder: (_, _, _) => placeholder);
+      imageWidget = Image.network(
+        cover!,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => placeholder,
+      );
     } else {
-      imageWidget = Image.asset(cover!, fit: BoxFit.cover, errorBuilder: (_, _, _) => placeholder);
+      imageWidget = Image.asset(
+        cover!,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => placeholder,
+      );
     }
 
     return Container(
@@ -1712,10 +1695,12 @@ class _BottomNav extends StatelessWidget {
     AppSettings.of(context);
     final items = [
       (Icons.home_outlined, Icons.home_rounded, AppStrings.navHome),
-      (Icons.local_library_outlined, Icons.local_library_rounded, AppStrings.navLibrary),
+      (Icons.local_library_outlined, Icons.local_library_rounded,
+          AppStrings.navLibrary),
       (Icons.explore_outlined, Icons.explore_rounded, AppStrings.navFeed),
       (Icons.bar_chart_rounded, Icons.bar_chart_rounded, AppStrings.navStats),
-      (Icons.account_circle_outlined, Icons.account_circle_rounded, AppStrings.navAccount),
+      (Icons.account_circle_outlined, Icons.account_circle_rounded,
+          AppStrings.navAccount),
     ];
 
     return Container(
@@ -1750,7 +1735,9 @@ class _BottomNav extends StatelessWidget {
                           style: TextStyle(
                             fontFamily: _kSans,
                             fontSize: 10,
-                            fontWeight: i == currentIndex ? FontWeight.w700 : FontWeight.w500,
+                            fontWeight: i == currentIndex
+                                ? FontWeight.w700
+                                : FontWeight.w500,
                             color: i == currentIndex ? _kInk : _kMuted,
                           ),
                         ),

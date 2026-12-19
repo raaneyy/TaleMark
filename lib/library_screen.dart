@@ -1,12 +1,9 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 
 import 'app_theme.dart';
 import 'book_detail_screen.dart';
-<<<<<<< HEAD
-import 'services/book_service.dart';
-=======
 import 'l10n/app_strings.dart';
->>>>>>> front-end_calvin
+import 'services/book_service.dart';
 
 // ─────────────────────── Konstanta desain ───────────────────────
 AppPalette get _p => AppSettings.instance.palette;
@@ -142,7 +139,10 @@ class BookModel {
     );
   }
 
-  factory BookModel.fromLibraryJson(JsonMap json, {bool? isFavorite}) {
+  factory BookModel.fromLibraryJson(
+    Map<String, dynamic> json, {
+    bool? isFavorite,
+  }) {
     final title = '${json['title'] ?? 'Tanpa Judul'}';
     final colors = _resolveCoverGradient(title);
     int toInt(dynamic v) => int.tryParse('$v') ?? 0;
@@ -164,8 +164,8 @@ class BookModel {
       description: '${json['description'] ?? ''}',
       year: int.tryParse('${json['year']}'),
       format: json['format']?.toString(),
-      isFavorite:
-          isFavorite ?? json['is_favorite'] == true || json['is_favorite'] == 1,
+      isFavorite: isFavorite ??
+          (json['is_favorite'] == true || json['is_favorite'] == 1),
     );
   }
 }
@@ -174,8 +174,21 @@ class BookModel {
 class BookQuote {
   final String label; // contoh: 'ENDING'
   final String text;
+  final bool isFavorite;
 
-  const BookQuote({required this.label, required this.text});
+  const BookQuote({
+    required this.label,
+    required this.text,
+    this.isFavorite = false,
+  });
+
+  BookQuote copyWith({String? label, String? text, bool? isFavorite}) {
+    return BookQuote(
+      label: label ?? this.label,
+      text: text ?? this.text,
+      isFavorite: isFavorite ?? this.isFavorite,
+    );
+  }
 }
 
 // ─────────────────────── Library Screen ───────────────────────
@@ -191,6 +204,7 @@ class LibraryScreen extends StatefulWidget {
 
 class LibraryScreenState extends State<LibraryScreen> {
   Future<void> refresh() => _loadLibrary();
+
   int _tabIndex = 0;
   int _sortIndex = 0;
   List<BookModel> _books = [];
@@ -227,7 +241,8 @@ class LibraryScreenState extends State<LibraryScreen> {
       _isLoading = false;
       if (res['success'] == true) {
         _books = (res['data'] as List)
-            .map((e) => BookModel.fromLibraryJson(JsonMap.from(e as Map)))
+            .map((e) =>
+                BookModel.fromLibraryJson(Map<String, dynamic>.from(e as Map)))
             .toList();
       }
     });
@@ -238,7 +253,12 @@ class LibraryScreenState extends State<LibraryScreen> {
     if (book.libraryId == null) return;
     final ok = await BookService.setLibraryFavorite(book.libraryId!, value);
     if (!mounted) return;
-    if (!ok) _showMessage('Gagal memperbarui favorit.');
+    if (!ok) {
+      _showMessage(AppStrings.t(
+        'Gagal memperbarui favorit.',
+        'Failed to update favorite.',
+      ));
+    }
     await _loadLibrary();
   }
 
@@ -298,15 +318,14 @@ class LibraryScreenState extends State<LibraryScreen> {
   }
 
   int _tabOf(BookModel b) => switch (b.status) {
-    'Sedang Dibaca' => 0,
-    'Sudah Selesai' => 1,
-    _ => 2,
-  };
+        'Sedang Dibaca' => 0,
+        'Sudah Selesai' => 1,
+        _ => 2,
+      };
 
   List<BookModel> get _gridBooks {
-    final list = _books
-        .where((b) => _tabOf(b) == _tabIndex && _matches(b))
-        .toList();
+    final list =
+        _books.where((b) => _tabOf(b) == _tabIndex && _matches(b)).toList();
     if (_sortIndex == 1) list.sort((a, b) => b.rating.compareTo(a.rating));
     return list;
   }
@@ -341,8 +360,15 @@ class LibraryScreenState extends State<LibraryScreen> {
                     child: Center(
                       child: Text(
                         _isFiltering
-                            ? 'Buku tidak ditemukan.'
-                            : 'Belum ada buku di tab ini.',
+                            ? AppStrings.t(
+                                'Buku tidak ditemukan.',
+                                'No books found.',
+                              )
+                            : AppStrings.t(
+                                'Belum ada buku di tab ini.',
+                                'No books in this tab yet.',
+                              ),
+                        style: TextStyle(color: _kMuted),
                       ),
                     ),
                   ),
@@ -379,15 +405,15 @@ class LibraryScreenState extends State<LibraryScreen> {
       padding: const EdgeInsets.fromLTRB(20, 52, 20, 16),
       child: Row(
         children: [
-<<<<<<< HEAD
-          const Expanded(
+          Expanded(
             child: Text(
-              'My Library',
+              AppStrings.t('Pustakaku', 'My Library'),
               style: TextStyle(
                 fontFamily: _kSerif,
                 fontSize: 32,
                 fontWeight: FontWeight.w500,
                 color: _kInk,
+                height: 1.1,
               ),
             ),
           ),
@@ -398,37 +424,6 @@ class LibraryScreenState extends State<LibraryScreen> {
                 width: 18,
                 height: 18,
                 child: CircularProgressIndicator(strokeWidth: 2),
-=======
-          const SizedBox(height: 36),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      AppStrings.t('Pustakaku', 'My Library'),
-                      style: TextStyle(
-                        fontFamily: _kSerif,
-                        fontSize: 32,
-                        fontWeight: FontWeight.w500,
-                        color: _kInk,
-                        height: 1.1,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: _kTrack,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(Icons.search_rounded, size: 20, color: _kInk),
->>>>>>> front-end_calvin
               ),
             ),
           IconButton(
@@ -448,7 +443,6 @@ class LibraryScreenState extends State<LibraryScreen> {
     );
   }
 
-<<<<<<< HEAD
   Widget _buildSearchPanel() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
@@ -457,8 +451,12 @@ class LibraryScreenState extends State<LibraryScreen> {
           TextField(
             controller: _searchCtrl,
             onChanged: (v) => setState(() => _query = v),
+            style: TextStyle(color: _kInk),
             decoration: InputDecoration(
-              hintText: 'Cari judul, penulis, atau genre',
+              hintText: AppStrings.t(
+                'Cari judul, penulis, atau genre',
+                'Search title, author, or genre',
+              ),
               prefixIcon: const Icon(Icons.search_rounded),
               isDense: true,
               border: OutlineInputBorder(
@@ -470,14 +468,14 @@ class LibraryScreenState extends State<LibraryScreen> {
           Row(
             children: [
               _buildDropdown(
-                'Genre',
+                AppStrings.t('Genre', 'Genre'),
                 _genre,
                 _genreOptions,
                 (v) => setState(() => _genre = v),
               ),
               const SizedBox(width: 10),
               _buildDropdown(
-                'Tahun',
+                AppStrings.t('Tahun', 'Year'),
                 _year,
                 _yearOptions,
                 (v) => setState(() => _year = v),
@@ -489,22 +487,13 @@ class LibraryScreenState extends State<LibraryScreen> {
               alignment: Alignment.centerRight,
               child: TextButton(
                 onPressed: _resetFilter,
-                child: const Text('Reset'),
+                child: Text(AppStrings.t('Reset', 'Reset')),
               ),
             ),
         ],
       ),
     );
   }
-=======
-  // ── Tab segmented: Currently Reading / Read / Want to Read ──
-  Widget _buildTabs() {
-    final tabs = [
-      (AppStrings.t('Sedang Dibaca', 'Currently Reading'), 2),
-      (AppStrings.t('Dibaca', 'Read'), 28),
-      (AppStrings.t('Ingin Dibaca', 'Want to Read'), 12),
-    ];
->>>>>>> front-end_calvin
 
   Widget _buildDropdown(
     String label,
@@ -538,8 +527,13 @@ class LibraryScreenState extends State<LibraryScreen> {
     );
   }
 
+  // ── Tab segmented: Currently Reading / Read / Want to Read ──
   Widget _buildTabs() {
-    const labels = ['Currently Reading', 'Read', 'Want to Read'];
+    final labels = [
+      AppStrings.t('Sedang Dibaca', 'Currently Reading'),
+      AppStrings.t('Selesai', 'Read'),
+      AppStrings.t('Ingin Dibaca', 'Want to Read'),
+    ];
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
       child: Container(
@@ -572,22 +566,33 @@ class LibraryScreenState extends State<LibraryScreen> {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(24, 26, 20, 14),
-<<<<<<< HEAD
-          child: Text(
-            'Favorite Books (${favorites.length})',
-            style: const TextStyle(
-              fontFamily: _kSerif,
-              fontSize: 20,
-              fontWeight: FontWeight.w500,
-              color: _kInk,
-            ),
+          child: Row(
+            children: [
+              Icon(Icons.auto_awesome_outlined, size: 18, color: _kInk),
+              const SizedBox(width: 8),
+              Text(
+                AppStrings.t(
+                  'Buku Favorit (${favorites.length})',
+                  'Favorite Books (${favorites.length})',
+                ),
+                style: TextStyle(
+                  fontFamily: _kSerif,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w500,
+                  color: _kInk,
+                ),
+              ),
+            ],
           ),
         ),
         if (favorites.isEmpty)
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 24),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
             child: Text(
-              'Belum ada buku favorit. Ketuk ikon bintang pada buku.',
+              AppStrings.t(
+                'Belum ada buku favorit. Ketuk ikon bintang pada buku.',
+                'No favorite books yet. Tap the star icon on a book.',
+              ),
               style: TextStyle(fontSize: 12.5, color: _kMuted),
             ),
           )
@@ -605,19 +610,6 @@ class LibraryScreenState extends State<LibraryScreen> {
                   book: favorites[i],
                   onTap: () => _openBookDetail(favorites[i]),
                   onToggleFavorite: () => _setFavorite(favorites[i], false),
-=======
-          child: Row(
-            children: [
-              Icon(Icons.auto_awesome_outlined, size: 18, color: _kInk),
-              const SizedBox(width: 8),
-              Text(
-                AppStrings.t('Buku Favorit', 'Favorite Books'),
-                style: TextStyle(
-                  fontFamily: _kSerif,
-                  fontSize: 20,
-                  fontWeight: FontWeight.w500,
-                  color: _kInk,
->>>>>>> front-end_calvin
                 ),
               ),
             ),
@@ -777,7 +769,7 @@ class _SortChip extends StatelessWidget {
   }
 }
 
-// ─────────────────────── Cover buku (Aset Lokal / Network Valid / Tipografi) ───────────────────────
+// ─────────────────────── Cover buku ───────────────────────
 class BookCoverWidget extends StatelessWidget {
   final BookModel book;
   final double radius;
@@ -792,18 +784,20 @@ class BookCoverWidget extends StatelessWidget {
     this.compact = false,
   });
 
+  BoxDecoration get _gradientDecoration => BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [book.coverTopColor, book.coverBottomColor],
+        ),
+      );
+
   // Cover cadangan: kotak berwarna berisi judul (dan genre + penulis)
   Widget _buildFallback() {
     // Mode ringkas (dipakai di halaman detail): hanya judul di tengah
     if (compact) {
       return DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [book.coverTopColor, book.coverBottomColor],
-          ),
-        ),
+        decoration: _gradientDecoration,
         child: Center(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -827,13 +821,7 @@ class BookCoverWidget extends StatelessWidget {
 
     // Mode biasa (dipakai di Library): genre, judul, dan penulis
     return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [book.coverTopColor, book.coverBottomColor],
-        ),
-      ),
+      decoration: _gradientDecoration,
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Column(
@@ -896,9 +884,8 @@ class BookCoverWidget extends StatelessWidget {
     return Image.network(
       url,
       fit: BoxFit.cover,
-      loadingBuilder: (context, child, progress) {
-        return progress == null ? child : _buildFallback();
-      },
+      loadingBuilder: (context, child, progress) =>
+          progress == null ? child : _buildFallback(),
       errorBuilder: (_, _, _) => _buildFallback(),
     );
   }
@@ -986,13 +973,12 @@ class _FavoriteCard extends StatelessWidget {
                 Positioned(
                   top: 10,
                   right: 10,
-<<<<<<< HEAD
                   child: GestureDetector(
                     onTap: onToggleFavorite,
                     child: Container(
                       width: 28,
                       height: 28,
-                      decoration: const BoxDecoration(
+                      decoration: BoxDecoration(
                         color: _kInk,
                         shape: BoxShape.circle,
                       ),
@@ -1001,19 +987,6 @@ class _FavoriteCard extends StatelessWidget {
                         size: 16,
                         color: Colors.amber,
                       ),
-=======
-                  child: Container(
-                    width: 28,
-                    height: 28,
-                    decoration: BoxDecoration(
-                      color: _p.surfaceStrong,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      Icons.star_border_rounded,
-                      size: 15,
-                      color: _p.onPrimary,
->>>>>>> front-end_calvin
                     ),
                   ),
                 ),
@@ -1037,11 +1010,7 @@ class _FavoriteCard extends StatelessWidget {
             book.author,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontFamily: _kSans,
-              fontSize: 12,
-              color: _kMuted,
-            ),
+            style: TextStyle(fontFamily: _kSans, fontSize: 12, color: _kMuted),
           ),
           const SizedBox(height: 6),
           Row(
@@ -1055,10 +1024,7 @@ class _FavoriteCard extends StatelessWidget {
                   color: _kInk,
                 ),
               ),
-              Text(
-                '  ·  ',
-                style: TextStyle(fontSize: 12, color: _kMuted),
-              ),
+              Text('  ·  ', style: TextStyle(fontSize: 12, color: _kMuted)),
               Expanded(
                 child: Text(
                   AppStrings.translateGenre(book.genre),
@@ -1120,7 +1086,7 @@ class _BookGridCard extends StatelessWidget {
                   Positioned.fill(
                     child: BookCoverWidget(book: book, titleSize: 17),
                   ),
-                  // Tombol bintang favorit di pojok kanan atas kartu buku Library
+                  // Tombol bintang favorit di pojok kanan atas
                   Positioned(
                     top: 10,
                     right: 10,
@@ -1212,11 +1178,7 @@ class _BookGridCard extends StatelessWidget {
             book.author,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontFamily: _kSans,
-              fontSize: 12,
-              color: _kMuted,
-            ),
+            style: TextStyle(fontFamily: _kSans, fontSize: 12, color: _kMuted),
           ),
           const SizedBox(height: 6),
           Row(
@@ -1252,18 +1214,24 @@ class _BottomNav extends StatelessWidget {
     AppSettings.of(context);
     final items = [
       (Icons.home_outlined, Icons.home_rounded, AppStrings.navHome),
-      (Icons.local_library_outlined, Icons.local_library_rounded, AppStrings.navLibrary),
+      (
+        Icons.local_library_outlined,
+        Icons.local_library_rounded,
+        AppStrings.navLibrary
+      ),
       (Icons.explore_outlined, Icons.explore_rounded, AppStrings.navFeed),
       (Icons.bar_chart_rounded, Icons.bar_chart_rounded, AppStrings.navStats),
-      (Icons.account_circle_outlined, Icons.account_circle_rounded, AppStrings.navAccount),
+      (
+        Icons.account_circle_outlined,
+        Icons.account_circle_rounded,
+        AppStrings.navAccount
+      ),
     ];
 
     return Container(
       decoration: BoxDecoration(
         color: _kBg,
-        border: Border(
-          top: BorderSide(color: _p.divider, width: 1),
-        ),
+        border: Border(top: BorderSide(color: _p.divider, width: 1)),
       ),
       child: SafeArea(
         top: false,
