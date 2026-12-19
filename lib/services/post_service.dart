@@ -507,4 +507,374 @@ if (response.statusCode == 429) {
       );
     }
   }
+  /// mengambil profil pengguna, statistik, daftar postingan, dan ulasan buku
+  static Future<Map<String, dynamic>> getUserProfile(
+    int idUser,
+  ) async {
+    try {
+      final headers = await _getHeaders();
+      final response = await http
+          .get(
+            Uri.parse('$_baseUrl/users/$idUser/profile'),
+            headers: headers,
+          )
+          .timeout(const Duration(seconds: 15));
+
+      final Map<String, dynamic> data;
+      try {
+        data = Map<String, dynamic>.from(jsonDecode(response.body) as Map);
+      } catch (_) {
+        throw Exception('Respons server tidak valid (${response.statusCode}).');
+      }
+
+      if (response.statusCode == 200 && data['success'] == true) {
+        final payload = (data['data'] is Map)
+            ? Map<String, dynamic>.from(data['data'] as Map)
+            : <String, dynamic>{};
+
+        final profile = (payload['profile'] is Map)
+            ? Map<String, dynamic>.from(payload['profile'] as Map)
+            : <String, dynamic>{};
+
+        final List rawPosts =
+            (payload['posts'] is List) ? payload['posts'] as List : [];
+        final posts = rawPosts
+            .map((e) => Map<String, dynamic>.from(e as Map))
+            .toList();
+
+        final List rawReviews =
+            (payload['reviews'] is List) ? payload['reviews'] as List : [];
+        final reviews = rawReviews
+            .map((e) => Map<String, dynamic>.from(e as Map))
+            .toList();
+
+        return {
+          'status': 'ok',
+          'profile': profile,
+          'posts': posts,
+          'reviews': reviews,
+        };
+      }
+
+      if (response.statusCode == 404) {
+        return {
+          'status': 'not_available',
+          'message': data['message']?.toString() ??
+              'Konten atau pengguna tidak tersedia.',
+        };
+      }
+
+      if (response.statusCode == 429) {
+        throw Exception('Terlalu banyak percobaan. Coba lagi sebentar lagi.');
+      }
+
+      throw Exception(
+        data['message']?.toString() ?? 'Gagal memuat profil pengguna.',
+      );
+    } on SocketException {
+      throw Exception(
+        'Tidak ada koneksi internet atau tidak dapat terhubung ke server.',
+      );
+    } on TimeoutException {
+      throw Exception(
+        'Koneksi ke server waktu habis. Periksa jaringanmu lalu coba lagi.',
+      );
+    }
+  }
+
+  /// mengikuti pengguna lain (idempoten)
+  static Future<Map<String, dynamic>> followUser(
+    int idUser,
+  ) async {
+    try {
+      final headers = await _getHeaders();
+      final response = await http
+          .post(
+            Uri.parse('$_baseUrl/users/$idUser/follow'),
+            headers: headers,
+          )
+          .timeout(const Duration(seconds: 15));
+
+      final Map<String, dynamic> data;
+      try {
+        data = Map<String, dynamic>.from(jsonDecode(response.body) as Map);
+      } catch (_) {
+        throw Exception('Respons server tidak valid (${response.statusCode}).');
+      }
+
+      if ((response.statusCode == 200 || response.statusCode == 201) &&
+          data['success'] == true) {
+        return {
+          'status': 'ok',
+          'is_following': data['is_following'] == true,
+          'followers_count': (data['followers_count'] as num?)?.toInt() ?? 0,
+          'message': data['message']?.toString() ?? 'Berhasil mengikuti pengguna.',
+        };
+      }
+
+      if (response.statusCode == 404) {
+        return {
+          'status': 'not_available',
+          'message': data['message']?.toString() ??
+              'Konten atau pengguna tidak tersedia.',
+        };
+      }
+
+      if (response.statusCode == 422) {
+        throw Exception(
+          data['message']?.toString() ??
+              'Kamu tidak dapat mengikuti akunmu sendiri.',
+        );
+      }
+
+      if (response.statusCode == 429) {
+        throw Exception('Terlalu banyak percobaan. Coba lagi sebentar lagi.');
+      }
+
+      throw Exception(
+        data['message']?.toString() ?? 'Gagal mengikuti pengguna.',
+      );
+    } on SocketException {
+      throw Exception(
+        'Tidak ada koneksi internet atau tidak dapat terhubung ke server.',
+      );
+    } on TimeoutException {
+      throw Exception(
+        'Koneksi ke server waktu habis. Periksa jaringanmu lalu coba lagi.',
+      );
+    }
+  }
+
+  /// berhenti mengikuti pengguna (idempoten)
+  static Future<Map<String, dynamic>> unfollowUser(
+    int idUser,
+  ) async {
+    try {
+      final headers = await _getHeaders();
+      final response = await http
+          .delete(
+            Uri.parse('$_baseUrl/users/$idUser/follow'),
+            headers: headers,
+          )
+          .timeout(const Duration(seconds: 15));
+
+      final Map<String, dynamic> data;
+      try {
+        data = Map<String, dynamic>.from(jsonDecode(response.body) as Map);
+      } catch (_) {
+        throw Exception('Respons server tidak valid (${response.statusCode}).');
+      }
+
+      if (response.statusCode == 200 && data['success'] == true) {
+        return {
+          'status': 'ok',
+          'is_following': data['is_following'] == true,
+          'followers_count': (data['followers_count'] as num?)?.toInt() ?? 0,
+          'message': data['message']?.toString() ?? 'Berhenti mengikuti pengguna.',
+        };
+      }
+
+      if (response.statusCode == 404) {
+        return {
+          'status': 'not_available',
+          'message': data['message']?.toString() ??
+              'Konten atau pengguna tidak tersedia.',
+        };
+      }
+
+      if (response.statusCode == 422) {
+        throw Exception(
+          data['message']?.toString() ??
+              'Kamu tidak dapat berhenti mengikuti akunmu sendiri.',
+        );
+      }
+
+      if (response.statusCode == 429) {
+        throw Exception('Terlalu banyak percobaan. Coba lagi sebentar lagi.');
+      }
+
+      throw Exception(
+        data['message']?.toString() ?? 'Gagal berhenti mengikuti pengguna.',
+      );
+    } on SocketException {
+      throw Exception(
+        'Tidak ada koneksi internet atau tidak dapat terhubung ke server.',
+      );
+    } on TimeoutException {
+      throw Exception(
+        'Koneksi ke server waktu habis. Periksa jaringanmu lalu coba lagi.',
+      );
+    }
+  }
+
+  /// mencari akun pengguna aktif berdasarkan nama atau username
+  static Future<List<Map<String, dynamic>>>
+  searchUsers(String query) async {
+    try {
+      final headers = await _getHeaders();
+      final uri = Uri.parse(
+        '$_baseUrl/users/search',
+      ).replace(queryParameters: {'q': query.trim()});
+
+      final response = await http
+          .get(uri, headers: headers)
+          .timeout(const Duration(seconds: 15));
+
+      final Map<String, dynamic> data;
+      try {
+        data = Map<String, dynamic>.from(jsonDecode(response.body) as Map);
+      } catch (_) {
+        throw Exception('Respons server tidak valid (${response.statusCode}).');
+      }
+
+      if (response.statusCode == 200 && data['success'] == true) {
+        final List list = data['data'] ?? [];
+        return list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      }
+
+      if (response.statusCode == 422) {
+        throw Exception(
+          data['message']?.toString() ??
+              'Kata kunci pencarian minimal 2 karakter.',
+        );
+      }
+
+      if (response.statusCode == 429) {
+        throw Exception('Terlalu banyak percobaan. Coba lagi sebentar lagi.');
+      }
+
+      throw Exception(
+        data['message']?.toString() ?? 'Gagal mencari pengguna.',
+      );
+    } on SocketException {
+      throw Exception(
+        'Tidak ada koneksi internet atau tidak dapat terhubung ke server.',
+      );
+    } on TimeoutException {
+      throw Exception(
+        'Koneksi ke server waktu habis. Periksa jaringanmu lalu coba lagi.',
+      );
+    }
+  }
+
+  /// mencari postingan di caption, kutipan, judul buku, atau penulis buku
+  static Future<List<Map<String, dynamic>>>
+  searchPosts(String query) async {
+    try {
+      final headers = await _getHeaders();
+      final uri = Uri.parse(
+        '$_baseUrl/posts/search',
+      ).replace(queryParameters: {'q': query.trim()});
+
+      final response = await http
+          .get(uri, headers: headers)
+          .timeout(const Duration(seconds: 15));
+
+      final Map<String, dynamic> data;
+      try {
+        data = Map<String, dynamic>.from(jsonDecode(response.body) as Map);
+      } catch (_) {
+        throw Exception('Respons server tidak valid (${response.statusCode}).');
+      }
+
+      if (response.statusCode == 200 && data['success'] == true) {
+        final List list = data['data'] ?? [];
+        return list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      }
+
+      if (response.statusCode == 422) {
+        throw Exception(
+          data['message']?.toString() ??
+              'Kata kunci pencarian minimal 2 karakter.',
+        );
+      }
+
+      if (response.statusCode == 429) {
+        throw Exception('Terlalu banyak percobaan. Coba lagi sebentar lagi.');
+      }
+
+      throw Exception(
+        data['message']?.toString() ?? 'Gagal mencari postingan.',
+      );
+    } on SocketException {
+      throw Exception(
+        'Tidak ada koneksi internet atau tidak dapat terhubung ke server.',
+      );
+    } on TimeoutException {
+      throw Exception(
+        'Koneksi ke server waktu habis. Periksa jaringanmu lalu coba lagi.',
+      );
+    }
+  }
+
+  /// mengambil daftar pengikut atau mengikuti secara bertahap (pagination)
+  static Future<Map<String, dynamic>> getFollowList({
+    required int idUser,
+    required String type,
+    int page = 1,
+    int perPage = 20,
+  }) async {
+    try {
+      final headers = await _getHeaders();
+      final uri = Uri.parse('$_baseUrl/users/$idUser/$type').replace(
+        queryParameters: {
+          'page': '$page',
+          'per_page': '$perPage',
+        },
+      );
+
+      final response = await http
+          .get(uri, headers: headers)
+          .timeout(const Duration(seconds: 15));
+
+      final Map<String, dynamic> data;
+      try {
+        data = Map<String, dynamic>.from(jsonDecode(response.body) as Map);
+      } catch (_) {
+        throw Exception('Respons server tidak valid (${response.statusCode}).');
+      }
+
+      if (response.statusCode == 200 && data['success'] == true) {
+        final List rawList =
+            (data['data'] is List) ? data['data'] as List : [];
+        final users = rawList
+            .map((e) => Map<String, dynamic>.from(e as Map))
+            .toList();
+
+        final meta = (data['meta'] is Map)
+            ? Map<String, dynamic>.from(data['meta'] as Map)
+            : <String, dynamic>{};
+
+        return {
+          'status': 'ok',
+          'users': users,
+          'meta': meta,
+        };
+      }
+
+      if (response.statusCode == 404) {
+        return {
+          'status': 'not_available',
+          'message': data['message']?.toString() ??
+              'Konten atau pengguna tidak tersedia.',
+        };
+      }
+
+      if (response.statusCode == 429) {
+        throw Exception('Terlalu banyak percobaan. Coba lagi sebentar lagi.');
+      }
+
+      throw Exception(
+        data['message']?.toString() ?? 'Gagal memuat daftar pengguna.',
+      );
+    } on SocketException {
+      throw Exception(
+        'Tidak ada koneksi internet atau tidak dapat terhubung ke server.',
+      );
+    } on TimeoutException {
+      throw Exception(
+        'Koneksi ke server waktu habis. Periksa jaringanmu lalu coba lagi.',
+      );
+    }
+  }
 }

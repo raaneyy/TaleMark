@@ -2,6 +2,11 @@ import 'package:material_ui/material_ui.dart';
 import 'services/auth_services.dart';
 import 'services/post_service.dart';
 import 'blocked_users_page.dart';
+import 'package:flutter/services.dart';
+
+part 'user_profile_page.dart';
+part 'feed_search_page.dart';
+part 'follow_list_page.dart';
 void main() => runApp(
   const MaterialApp(debugShowCheckedModeBanner: false, home: FeedPage()),
 );
@@ -56,6 +61,7 @@ class _FeedPageState extends State<FeedPage> {
   List<Map<String, dynamic>> _posts = [];
   bool _isLoading = true;
   String? _errorMessage;
+  final Set<int> _togglingLikeIds = {};
 
   @override
   void initState() {
@@ -154,10 +160,12 @@ class _FeedPageState extends State<FeedPage> {
 
   // Menyukai atau membatalkan suka pada kartu postingan utama
   Future<void> _togglePostLike(Map<String, dynamic> post) async {
+    final idPost = (post['id_post'] as num).toInt();
+    if (_togglingLikeIds.contains(idPost)) return;
+    _togglingLikeIds.add(idPost);
+
     try {
-      final res = await PostService.togglePostLike(
-        (post['id_post'] as num).toInt(),
-      );
+      final res = await PostService.togglePostLike(idPost);
       if (!mounted) return;
       setState(() {
         post['is_liked'] = res['liked'];
@@ -170,6 +178,8 @@ class _FeedPageState extends State<FeedPage> {
         ..showSnackBar(
           SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
         );
+    } finally {
+      _togglingLikeIds.remove(idPost);
     }
   }
 
@@ -179,6 +189,21 @@ class _FeedPageState extends State<FeedPage> {
     );
     if (changed == true && mounted) {
       _loadPosts();
+    }
+  }
+
+  Future<void> _openUserProfile(int idUser, String name) async {
+    final blocked = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => ProfilePage(idUser: idUser),
+      ),
+    );
+    if (!mounted) return;
+    if (blocked == true) {
+      await _onUserBlocked(idUser, name);
+    } else {
+      // Muat ulang Feed agar perubahan suka, komentar, atau laporan di profil langsung sinkron
+      await _loadPosts();
     }
   }
 
@@ -246,7 +271,7 @@ class _FeedPageState extends State<FeedPage> {
           child: ListView(
             padding: const EdgeInsets.only(bottom: 24),
             children: [
-              const _FeedHeader(),
+              _FeedHeader(onSearchClosed: _loadPosts),
               const SizedBox(height: 6),
               _TabChips(
                 labels: const ['Aktivitas', 'Catatan Pinggir', 'Klub'],
@@ -348,6 +373,10 @@ class _FeedPageState extends State<FeedPage> {
                   _QuotePostCard(
                     idPost: (post['id_post'] as num).toInt(),
                     idUser: (post['id_user'] as num).toInt(),
+                    onProfileTap: () => _openUserProfile(
+                      (post['id_user'] as num).toInt(),
+                      post['author_name']?.toString() ?? 'Pengguna',
+                    ),
                     name: post['author_name']?.toString() ?? 'Pengguna',
                     handle: post['author_handle']?.toString() ?? '@reader',
                     time: (post['time_ago'] ?? post['created_at'] ?? '')
@@ -392,7 +421,8 @@ class _FeedPageState extends State<FeedPage> {
 }
 
 class _FeedHeader extends StatelessWidget {
-  const _FeedHeader();
+  final VoidCallback? onSearchClosed;
+  const _FeedHeader({this.onSearchClosed});
 
   Widget _icon(IconData icon, VoidCallback onTap, {String? tooltip}) =>
       IconButton(
@@ -443,7 +473,7 @@ class _FeedHeader extends StatelessWidget {
               ),
             ),
           ),
-          _icon(Icons.search, () => _showFeedSearch(context)),
+          _icon(Icons.search, () => _showFeedSearch(context, onSearchClosed)),
           Stack(
             children: [
               _icon(
@@ -471,8 +501,11 @@ class _FeedHeader extends StatelessWidget {
   }
 
   // ── Pencarian Feed ──
-  static void _showFeedSearch(BuildContext context) {
-    showModalBottomSheet(
+  static Future<void> _showFeedSearch(
+    BuildContext context,
+    VoidCallback? onSearchClosed,
+  ) async {
+    final submitted = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.white,
@@ -501,9 +534,12 @@ class _FeedHeader extends StatelessWidget {
             const SizedBox(height: 12),
             TextField(
               autofocus: true,
+              textInputAction: TextInputAction.search,
               decoration: InputDecoration(
-                hintText: 'Cari postingan, kutipan, atau penulis…',
+                hintText: 'Cari pengguna, postingan, atau buku…',
                 hintStyle: const TextStyle(color: _muted, fontSize: 14),
+                helperText: 'Ketik minimal 2 karakter lalu tekan cari',
+                helperStyle: const TextStyle(color: _muted, fontSize: 12),
                 prefixIcon: const Icon(Icons.search, color: _muted),
                 filled: true,
                 fillColor: _chip,
@@ -512,26 +548,34 @@ class _FeedHeader extends StatelessWidget {
                   borderSide: BorderSide.none,
                 ),
               ),
-              onSubmitted: (query) {
-                Navigator.pop(ctx);
-                if (query.trim().isNotEmpty) {
-                  ScaffoldMessenger.of(context)
-                    ..hideCurrentSnackBar()
-                    ..showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          'Pencarian "$query" — fitur segera hadir',
-                        ),
-                      ),
-                    );
-                }
-              },
+              onSubmitted: (query) => Navigator.pop(ctx, query.trim()),
             ),
             const SizedBox(height: 8),
           ],
         ),
       ),
     );
+
+    if (submitted == null || !context.mounted) return;
+    if (submitted.length < 2) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Masukkan minimal 2 karakter untuk mencari.'),
+          ),
+        );
+      return;
+    }
+
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => FeedSearchPage(initialQuery: submitted),
+      ),
+    );
+    if (context.mounted) {
+      onSearchClosed?.call();
+    }
   }
 
   // ── Notifikasi Feed ──
@@ -756,217 +800,6 @@ class _Composer extends StatelessWidget {
   }
 }
 
-// ═══════════════════════════════════════════════════════════════
-//  2. PROFILE PAGE
-// ═══════════════════════════════════════════════════════════════
-
-class ProfilePage extends StatefulWidget {
-  const ProfilePage({super.key});
-
-  @override
-  State<ProfilePage> createState() => _ProfilePageState();
-}
-
-class _ProfilePageState extends State<ProfilePage> {
-  bool _following = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: _bg,
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.only(bottom: 24),
-          children: [
-            // top bar
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 0),
-              child: Row(
-                children: [
-                  IconButton(
-                    onPressed: () => Navigator.maybePop(context),
-                    icon: const Icon(Icons.arrow_back_ios_new, size: 18),
-                  ),
-                  const Spacer(),
-                  IconButton(
-                    onPressed: () {},
-                    icon: const Icon(
-                      Icons.share_outlined,
-                      color: _muted,
-                      size: 20,
-                    ),
-                  ),
-                  IconButton(
-                    onPressed: () {},
-                    icon: const Icon(Icons.more_vert, size: 20),
-                  ),
-                ],
-              ),
-            ),
-            // avatar + follow
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      const _Avatar(
-                        size: 72,
-                        colors: [Color(0xFF4E342E), Color(0xFFA1887F)],
-                      ),
-                      Positioned(
-                        right: -2,
-                        bottom: -2,
-                        child: Container(
-                          padding: const EdgeInsets.all(4),
-                          decoration: BoxDecoration(
-                            color: _ink,
-                            shape: BoxShape.circle,
-                            border: Border.all(color: _bg, width: 2),
-                          ),
-                          child: const Icon(
-                            Icons.verified,
-                            color: Colors.white,
-                            size: 13,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const Spacer(),
-                  FilledButton.icon(
-                    onPressed: () => setState(() => _following = !_following),
-                    icon: Icon(_following ? Icons.check : Icons.add, size: 16),
-                    label: Text(_following ? 'Mengikuti' : 'Ikuti'),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: _following ? _chip : _ink,
-                      foregroundColor: _following ? _ink : Colors.white,
-                      minimumSize: const Size(0, 36),
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      textStyle: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: _chip,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: IconButton(
-                      padding: EdgeInsets.zero,
-                      onPressed: () {},
-                      icon: const Icon(Icons.auto_stories_outlined, size: 18),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 10),
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Julian Mahesa',
-                    style: TextStyle(
-                      fontFamily: _serif,
-                      fontSize: 24,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  SizedBox(height: 2),
-                  Text(
-                    '@julianm',
-                    style: TextStyle(color: _muted, fontSize: 14),
-                  ),
-                  SizedBox(height: 8),
-                  Text(
-                    'Menjelajahi fiksi spekulatif, arsitektur imajinasi, dan filsafat eksistensial. '
-                    'Menulis catatan pinggir di malam hari.',
-                    style: TextStyle(fontSize: 14, height: 1.5),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 14),
-            const _StatsCard(),
-            const SizedBox(height: 12),
-            const _TabChips(
-              compact: true,
-              labels: ['Semua Feed', 'Catatan & Kutipan', 'Ulasan Buku'],
-            ),
-            const SizedBox(height: 10),
-            _QuotePostCard(
-              name: 'Julian Mahesa',
-              handle: '@julianm',
-              time: '2 JAM LALU',
-              bigQuote: true,
-              linkToProfile: false, // sudah di halaman profil
-              avatarColors: const [Color(0xFF7CB342), Color(0xFF81D4FA)],
-              // Setelah diblokir, kembali ke feed; feed yang menyembunyikan akunnya
-              onBlock: () => Navigator.of(context).maybePop(true),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _StatsCard extends StatelessWidget {
-  const _StatsCard();
-
-  @override
-  Widget build(BuildContext context) {
-    Widget stat(String n, String l) => Expanded(
-      child: Column(
-        children: [
-          Text(
-            n,
-            style: const TextStyle(
-              fontFamily: _serif,
-              fontSize: 20,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(l, style: const TextStyle(color: _muted, fontSize: 12)),
-        ],
-      ),
-    );
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        decoration: BoxDecoration(
-          color: _chip,
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: Row(
-          children: [
-            stat('42', 'Buku'),
-            stat('185', 'Kutipan'),
-            stat('1.2k', 'Pengikut'),
-            stat('320', 'Mengikuti'),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 //  3. SHARED: kartu kutipan, tab chips, aksi, avatar, dll.
 // Mengubah status_laporan dari database menjadi label yang ramah bagi pelapor
 String _reportStatusLabel(String? status) {
@@ -997,6 +830,7 @@ class _QuotePostCard extends StatefulWidget {
   final bool showReadingLabel;
   final bool bigQuote;
   final bool linkToProfile;
+  final VoidCallback? onProfileTap;
   final List<Color> avatarColors;
   final VoidCallback? onBlock;
   final VoidCallback? onEdit;
@@ -1027,6 +861,7 @@ class _QuotePostCard extends StatefulWidget {
     this.showReadingLabel = false,
     this.bigQuote = false,
     this.linkToProfile = true,
+    this.onProfileTap,
     this.onBlock,
     this.onEdit,
     this.onDelete,
@@ -1215,17 +1050,7 @@ class _QuotePostCardState extends State<_QuotePostCard> {
                 Expanded(
                   child: InkWell(
                     borderRadius: BorderRadius.circular(12),
-                    onTap: widget.linkToProfile
-                        ? () async {
-                            final blocked = await Navigator.of(context)
-                                .push<bool>(
-                                  MaterialPageRoute(
-                                    builder: (_) => const ProfilePage(),
-                                  ),
-                                );
-                            if (blocked == true) widget.onBlock?.call();
-                          }
-                        : null,
+                    onTap: widget.linkToProfile ? widget.onProfileTap : null,
                     child: Row(
                       children: [
                         _Avatar(
@@ -1609,7 +1434,16 @@ class _TabChips extends StatefulWidget {
   final List<String> labels;
   final Widget? trailing;
   final bool compact;
-  const _TabChips({required this.labels, this.trailing, this.compact = false});
+  final int? selectedIndex;
+  final ValueChanged<int>? onSelected;
+
+  const _TabChips({
+    required this.labels,
+    this.trailing,
+    this.compact = false,
+    this.selectedIndex,
+    this.onSelected,
+  });
 
   @override
   State<_TabChips> createState() => _TabChipsState();
@@ -1620,6 +1454,7 @@ class _TabChipsState extends State<_TabChips> {
 
   @override
   Widget build(BuildContext context) {
+    final activeIndex = widget.selectedIndex ?? _sel;
     return SizedBox(
       height: widget.compact ? 40 : 50,
       child: Row(
@@ -1632,9 +1467,15 @@ class _TabChipsState extends State<_TabChips> {
               separatorBuilder: (context, index) => const SizedBox(width: 8),
               itemBuilder: (_, i) => ChoiceChip(
                 label: Text(widget.labels[i]),
-                selected: _sel == i,
+                selected: activeIndex == i,
                 showCheckmark: false,
-                onSelected: (_) => setState(() => _sel = i),
+                onSelected: (_) {
+                  if (widget.onSelected != null) {
+                    widget.onSelected!(i);
+                  } else {
+                    setState(() => _sel = i);
+                  }
+                },
                 selectedColor: _ink,
                 backgroundColor: _chip,
                 side: BorderSide.none,
@@ -1646,7 +1487,7 @@ class _TabChipsState extends State<_TabChips> {
                 labelStyle: TextStyle(
                   fontSize: widget.compact ? 13 : 16,
                   fontWeight: FontWeight.w500,
-                  color: _sel == i ? Colors.white : _muted,
+                  color: activeIndex == i ? Colors.white : _muted,
                 ),
               ),
             ),
@@ -3293,6 +3134,26 @@ class _CommentsSheetState extends State<_CommentsSheet> {
   }
 }
 
+Future<void> _openProfileFromComment(int idUser, String name) async {
+    final blocked = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => ProfilePage(idUser: idUser),
+      ),
+    );
+    if (!mounted) return;
+    setState(() => _hasChanged = true);
+    if (blocked == true) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text('$name diblokir')));
+    }
+    await _loadComments();
+    // Jika postingan ikut tidak tersedia karena penulisnya diblokir, tutup lembar komentar
+    if (blocked == true && _errorMessage != null && mounted) {
+      Navigator.pop(context, true);
+    }
+  }
+
 Widget _buildLikeButton({
   required int idKomentar,
   required int replyIndex,
@@ -3552,6 +3413,7 @@ Widget _buildLikeButton({
 
   Widget _buildCommentItem(Map<String, dynamic> item) {
     final idKomentar = (item['id_komentar'] as num).toInt();
+    final authorId = (item['id_user'] as num?)?.toInt();
     final authorName = item['author_name']?.toString() ?? 'Pengguna';
     final initial = authorName.isNotEmpty ? authorName[0].toUpperCase() : 'U';
     final timeAgo = item['time_ago']?.toString() ?? 'Baru saja';
@@ -3568,22 +3430,34 @@ Widget _buildLikeButton({
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _Avatar(
-              size: 38,
-              initials: initial,
-              colors: const [Color(0xFF4E342E), Color(0xFFA1887F)],
+            InkWell(
+              borderRadius: BorderRadius.circular(20),
+              onTap: authorId != null
+                  ? () => _openProfileFromComment(authorId, authorName)
+                  : null,
+              child: _Avatar(
+                size: 38,
+                initials: initial,
+                colors: const [Color(0xFF4E342E), Color(0xFFA1887F)],
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    isPostAuthor ? '$authorName · Penulis' : authorName,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 14,
-                      color: _ink,
+                  InkWell(
+                    borderRadius: BorderRadius.circular(6),
+                    onTap: authorId != null
+                        ? () => _openProfileFromComment(authorId, authorName)
+                        : null,
+                    child: Text(
+                      isPostAuthor ? '$authorName · Penulis' : authorName,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 14,
+                        color: _ink,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 2),
@@ -3689,26 +3563,39 @@ Widget _buildLikeButton({
     final initial = replyAuthor.isNotEmpty ? replyAuthor[0].toUpperCase() : 'B';
     final isOwner = reply['is_owner'] == true;
     final replyIdx = (reply['reply_index'] as num?)?.toInt() ?? index;
+    final replyUserId = (reply['id_user'] as num?)?.toInt();
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _Avatar(
-          size: 32,
-          initials: initial,
-          colors: const [Color(0xFF6D4C41), Color(0xFFD7B899)],
+        InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: replyUserId != null
+              ? () => _openProfileFromComment(replyUserId, replyAuthor)
+              : null,
+          child: _Avatar(
+            size: 32,
+            initials: initial,
+            colors: const [Color(0xFF6D4C41), Color(0xFFD7B899)],
+          ),
         ),
         const SizedBox(width: 10),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                replyAuthor,
-                style: const TextStyle(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 13.5,
-                  color: _ink,
+              InkWell(
+                borderRadius: BorderRadius.circular(6),
+                onTap: replyUserId != null
+                    ? () => _openProfileFromComment(replyUserId, replyAuthor)
+                    : null,
+                child: Text(
+                  replyAuthor,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13.5,
+                    color: _ink,
+                  ),
                 ),
               ),
               const SizedBox(height: 2),
