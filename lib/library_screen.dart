@@ -102,7 +102,12 @@ class BookModel {
     this.quotes = const [],
   });
 
-  BookModel copyWith({bool? isFavorite}) {
+  BookModel copyWith({
+    bool? isFavorite,
+    int? totalPages,
+    double? rating,
+    double? progress,
+  }) {
     return BookModel(
       idBuku: idBuku,
       libraryId: libraryId,
@@ -112,10 +117,10 @@ class BookModel {
       genre: genre,
       coverTopColor: coverTopColor,
       coverBottomColor: coverBottomColor,
-      progress: progress,
-      totalPages: totalPages,
+      progress: progress ?? this.progress,
+      totalPages: totalPages ?? this.totalPages,
       currentPage: currentPage,
-      rating: rating,
+      rating: rating ?? this.rating,
       description: description,
       isFavorite: isFavorite ?? this.isFavorite,
       isArchivePick: isArchivePick,
@@ -133,8 +138,10 @@ class BookModel {
     final title = '${json['title'] ?? 'Tanpa Judul'}';
     final colors = _resolveCoverGradient(title);
     int toInt(dynamic v) => int.tryParse('$v') ?? 0;
+    final rawCoverUrl = json['cover_url']?.toString().trim();
 
     return BookModel(
+      idBuku: json['id_buku'] != null ? int.tryParse('${json['id_buku']}') : null,
       libraryId: toInt(json['id']),
       status: json['status']?.toString(),
       title: title,
@@ -143,7 +150,9 @@ class BookModel {
       coverTopColor: colors.$1,
       coverBottomColor: colors.$2,
       coverAsset: _resolveLocalCoverAsset(title),
-      coverUrl: json['cover_url']?.toString(),
+      coverUrl: (rawCoverUrl != null && rawCoverUrl.isNotEmpty)
+          ? rawCoverUrl
+          : null,
       progress: double.tryParse('${json['progress']}') ?? 0,
       totalPages: toInt(json['total_pages']),
       currentPage: toInt(json['current_page']),
@@ -210,15 +219,73 @@ class LibraryScreenState extends State<LibraryScreen> {
     setState(() => _isLoading = true);
     final res = await BookService.getLibrary();
     if (!mounted) return;
+    List<BookModel>? loaded;
     setState(() {
       _isLoading = false;
       if (res['success'] == true) {
-        _books = (res['data'] as List)
+        loaded = (res['data'] as List)
             .map((e) => BookModel.fromLibraryJson(JsonMap.from(e as Map)))
             .toList();
+        _books = loaded!;
       }
     });
-    if (res['success'] != true) _showMessage('${res['message']}');
+    if (res['success'] != true) {
+      _showMessage('${res['message']}');
+    } else if (loaded != null) {
+      _enrichLibraryWithOpenLibrary(loaded!);
+    }
+  }
+
+  Future<void> _enrichLibraryWithOpenLibrary(List<BookModel> books) async {
+    bool changed = false;
+    final updated = List<BookModel>.of(books);
+
+    await Future.wait(
+      books.asMap().entries.map((entry) async {
+        final idx = entry.key;
+        final book = entry.value;
+        final needsRating = book.rating <= 0;
+        final needsPages = book.totalPages <= 0;
+        if (!needsRating && !needsPages) return;
+
+        final meta = await BookService.fetchOpenLibraryMetadata(
+          title: book.title,
+          author: book.author,
+        );
+        if (meta == null) return;
+
+        final newRating = (needsRating && meta.rating != null && meta.rating! > 0)
+            ? meta.rating!
+            : book.rating;
+        final newPages =
+            (needsPages && meta.totalPages != null && meta.totalPages! > 0)
+                ? meta.totalPages!
+                : book.totalPages;
+
+        if (newRating != book.rating || newPages != book.totalPages) {
+          final newProgress = newPages > 0
+              ? (book.currentPage / newPages).clamp(0.0, 1.0).toDouble()
+              : book.progress;
+          updated[idx] = book.copyWith(
+            rating: newRating,
+            totalPages: newPages,
+            progress: newProgress,
+          );
+          changed = true;
+
+          if (book.libraryId != null) {
+            await BookService.updateLibraryReadingState(
+              id: book.libraryId!,
+              rating: newRating != book.rating ? newRating : null,
+              totalPages: newPages != book.totalPages ? newPages : null,
+            );
+          }
+        }
+      }),
+    );
+
+    if (!changed || !mounted || !identical(_books, books)) return;
+    setState(() => _books = updated);
   }
 
   Future<void> _setFavorite(BookModel book, bool value) async {
@@ -1140,7 +1207,11 @@ class _BookGridCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 4),
-              const Icon(Icons.star_border_rounded, size: 14, color: _kInk),
+              Icon(
+                book.rating > 0 ? Icons.star_rounded : Icons.star_border_rounded,
+                size: 14,
+                color: book.rating > 0 ? Colors.amber : _kInk,
+              ),
             ],
           ),
         ],

@@ -5,6 +5,13 @@ import 'auth_services.dart';
 
 typedef JsonMap = Map<String, dynamic>;
 
+class OpenLibraryMetadata {
+  final int? totalPages;
+  final double? rating;
+
+  const OpenLibraryMetadata({this.totalPages, this.rating});
+}
+
 class BookService {
   /// Searches the backend's Open Library proxy using the complete query.
   static Future<JsonMap> searchBooks(String query) =>
@@ -43,8 +50,14 @@ class BookService {
             'tahun': book['first_publish_year'] ?? book['tahun'],
             'cover_url': book['cover_url'],
             'isbn': isbns is List && isbns.isNotEmpty ? isbns.first : isbns,
-            'page': book['number_of_pages_median'] ?? book['page'],
-            'rating': book['rating'] ?? 0,
+            'page': book['number_of_pages_median'] ??
+                book['number_of_pages'] ??
+                book['total_pages'] ??
+                book['page'],
+            'rating': book['rating'] ??
+                book['ratings_average'] ??
+                book['average_rating'] ??
+                0,
           };
         }).toList();
 
@@ -429,12 +442,57 @@ static Future<bool> setLibraryFavorite(int id, bool value) async {
   }
 }
 
+static Future<JsonMap> deleteLibraryBook(int id) async {
+  try {
+    final headers = await _authHeaders();
+    if (headers == null) {
+      return {'success': false, 'message': 'Silakan login terlebih dahulu.'};
+    }
+
+    final response = await http
+        .delete(
+          Uri.parse('${AuthService.baseUrl}$libraryPath/$id'),
+          headers: headers,
+        )
+        .timeout(const Duration(seconds: 10));
+    final decoded = response.body.isEmpty ? null : jsonDecode(response.body);
+    final body = decoded is Map ? JsonMap.from(decoded) : <String, dynamic>{};
+
+    if (response.statusCode >= 200 &&
+        response.statusCode < 300 &&
+        body['success'] != false) {
+      return {
+        'success': true,
+        'message': body['message'] ?? 'Buku berhasil dihapus dari library.',
+      };
+    }
+
+    return {
+      'success': false,
+      'message':
+          body['message']?.toString() ?? 'Gagal menghapus buku dari library.',
+    };
+  } catch (e) {
+    return {
+      'success': false,
+      'message': 'Tidak dapat menghapus buku dari library: $e',
+    };
+  }
+}
+
 static Future<JsonMap> updateLibraryReadingState({
   required int id,
   String? status,
   int? currentPage,
+  int? totalPages,
+  double? rating,
+  String? description,
 }) async {
-  if (status == null && currentPage == null) {
+  if (status == null &&
+      currentPage == null &&
+      totalPages == null &&
+      rating == null &&
+      description == null) {
     return {'success': false, 'message': 'Tidak ada perubahan untuk disimpan.'};
   }
 
@@ -447,6 +505,9 @@ static Future<JsonMap> updateLibraryReadingState({
     final payload = <String, dynamic>{
       'status': ?status,
       'current_page': ?currentPage,
+      'total_pages': ?totalPages,
+      'rating': ?rating,
+      'description': ?description,
     };
     final response = await http
         .patch(
@@ -464,12 +525,22 @@ static Future<JsonMap> updateLibraryReadingState({
       return {
         'success': true,
         'message': body['message'] ?? 'Perubahan berhasil disimpan.',
+        'data': body['data'],
       };
+    }
+
+    String message = body['message']?.toString() ?? 'Gagal menyimpan perubahan buku.';
+    final errors = body['errors'];
+    if (errors is Map && errors.isNotEmpty) {
+      final first = errors.values.first;
+      if (first is List && first.isNotEmpty) {
+        message = first.first.toString();
+      }
     }
 
     return {
       'success': false,
-      'message': body['message'] ?? 'Gagal menyimpan perubahan buku.',
+      'message': message,
     };
   } catch (e) {
     return {
@@ -621,4 +692,277 @@ static Future<JsonMap> addBookToLibrary({
     };
   }
 }
+
+  static final Map<String, OpenLibraryMetadata> _olCache = {};
+
+  /// Mengambil metadata buku (total halaman & rating) dari Open Library API
+  /// dengan cache di memori agar tidak memanggil endpoint berulang kali.
+  static Future<OpenLibraryMetadata?> fetchOpenLibraryMetadata({
+    String? title,
+    String? author,
+    String? isbn,
+  }) async {
+    final cleanIsbn = isbn?.replaceAll(RegExp(r'[\s-]'), '').trim() ?? '';
+    final cleanTitle = title?.trim() ?? '';
+    final cleanAuthor = author?.trim() ?? '';
+    final cacheKey = cleanIsbn.isNotEmpty
+        ? 'isbn:$cleanIsbn'
+        : '${cleanTitle.toLowerCase()}|${cleanAuthor.toLowerCase()}';
+
+    if (cacheKey == '|' || cacheKey.isEmpty) return null;
+    if (_olCache.containsKey(cacheKey)) return _olCache[cacheKey];
+
+    int? totalPages;
+    double? rating;
+
+    if (cleanIsbn.isNotEmpty) {
+      try {
+        final uri = Uri.parse(
+          'https://openlibrary.org/api/books?bibkeys=ISBN:$cleanIsbn&format=json&jscmd=data',
+        );
+        final res = await http
+            .get(uri, headers: {'Accept': 'application/json'})
+            .timeout(const Duration(seconds: 6));
+        if (res.statusCode == 200) {
+          final data = jsonDecode(res.body);
+          if (data is Map && data['ISBN:$cleanIsbn'] is Map) {
+            final pages = int.tryParse(
+              '${data['ISBN:$cleanIsbn']['number_of_pages'] ?? ''}',
+            );
+            if (pages != null && pages > 0) totalPages = pages;
+          }
+        }
+      } catch (_) {}
+    }
+
+    if (cleanTitle.isNotEmpty && (totalPages == null || rating == null)) {
+      final validAuthor = cleanAuthor.isNotEmpty &&
+          cleanAuthor != '-' &&
+          !cleanAuthor.toLowerCase().contains('tidak diketahui');
+
+      try {
+        final params = <String, String>{
+          'title': cleanTitle,
+          if (validAuthor) 'author': cleanAuthor,
+          'limit': '5',
+          'fields': 'title,author_name,number_of_pages_median,ratings_average',
+        };
+        final uri = Uri.https('openlibrary.org', '/search.json', params);
+        final res = await http
+            .get(uri, headers: {'Accept': 'application/json'})
+            .timeout(const Duration(seconds: 8));
+        if (res.statusCode == 200) {
+          final body = jsonDecode(res.body);
+          final docs = body is Map ? body['docs'] : null;
+          if (docs is List) {
+            final targetTitle = cleanTitle.toLowerCase();
+            int? firstValidPages;
+            double? firstValidRating;
+
+            for (final raw in docs) {
+              if (raw is! Map) continue;
+              final docTitle = '${raw['title'] ?? ''}'.trim().toLowerCase();
+              final pages = int.tryParse(
+                '${raw['number_of_pages_median'] ?? ''}',
+              );
+              final avgRating = double.tryParse(
+                '${raw['ratings_average'] ?? ''}',
+              );
+
+              if (pages != null && pages > 0) {
+                firstValidPages ??= pages;
+                if (docTitle == targetTitle && totalPages == null) {
+                  totalPages = pages;
+                }
+              }
+              if (avgRating != null && avgRating > 0) {
+                firstValidRating ??= avgRating;
+                if (docTitle == targetTitle && rating == null) {
+                  rating = avgRating;
+                }
+              }
+              if (totalPages != null && rating != null) break;
+            }
+
+            totalPages ??= firstValidPages;
+            rating ??= firstValidRating;
+          }
+        }
+      } catch (_) {}
+    }
+
+    if (totalPages == null && rating == null) return null;
+
+    final meta = OpenLibraryMetadata(totalPages: totalPages, rating: rating);
+    _olCache[cacheKey] = meta;
+    return meta;
+  }
+
+  /// Mengambil estimasi total halaman buku langsung dari Open Library API.
+  static Future<int?> fetchTotalPagesFromOpenLibrary({
+    String? title,
+    String? author,
+    String? isbn,
+  }) async {
+    final meta = await fetchOpenLibraryMetadata(
+      title: title,
+      author: author,
+      isbn: isbn,
+    );
+    return meta?.totalPages;
+  }
+
+  static final Map<String, String> _olDescriptionCache = {};
+
+  static String? _parseOlDescription(dynamic raw) {
+    if (raw is String) {
+      final text = raw.trim();
+      return text.isNotEmpty ? text : null;
+    }
+    if (raw is Map && raw['value'] is String) {
+      final text = (raw['value'] as String).trim();
+      return text.isNotEmpty ? text : null;
+    }
+    return null;
+  }
+
+  /// Mengambil sinopsis/deskripsi buku dari Open Library Works API.
+  static Future<String?> fetchDescriptionFromOpenLibrary({
+    String? title,
+    String? author,
+    String? isbn,
+  }) async {
+    final cleanIsbn = isbn?.replaceAll(RegExp(r'[\s-]'), '').trim() ?? '';
+    final cleanTitle = title?.trim() ?? '';
+    final cleanAuthor = author?.trim() ?? '';
+    final cacheKey = cleanIsbn.isNotEmpty
+        ? 'isbn:$cleanIsbn'
+        : '${cleanTitle.toLowerCase()}|${cleanAuthor.toLowerCase()}';
+
+    if (cacheKey == '|' || cacheKey.isEmpty) return null;
+    if (_olDescriptionCache.containsKey(cacheKey)) {
+      return _olDescriptionCache[cacheKey];
+    }
+
+    final validAuthor = cleanAuthor.isNotEmpty &&
+        cleanAuthor != '-' &&
+        !cleanAuthor.toLowerCase().contains('tidak diketahui');
+
+    final workKeys = <String>[];
+
+    if (cleanIsbn.isNotEmpty) {
+      try {
+        final uri = Uri.parse(
+          'https://openlibrary.org/isbn/$cleanIsbn.json',
+        );
+        final res = await http
+            .get(uri, headers: {'Accept': 'application/json'})
+            .timeout(const Duration(seconds: 6));
+        if (res.statusCode == 200) {
+          final data = jsonDecode(res.body);
+          if (data is Map) {
+            final directDesc = _parseOlDescription(data['description']);
+            if (directDesc != null) {
+              _olDescriptionCache[cacheKey] = directDesc;
+              return directDesc;
+            }
+            final works = data['works'];
+            if (works is List) {
+              for (final w in works) {
+                if (w is Map && w['key'] is String) {
+                  workKeys.add(w['key'] as String);
+                }
+              }
+            }
+          }
+        }
+      } catch (_) {}
+    }
+
+    if (workKeys.isEmpty && cleanTitle.isNotEmpty) {
+      try {
+        final params = <String, String>{
+          'title': cleanTitle,
+          if (validAuthor) 'author': cleanAuthor,
+          'limit': '5',
+          'fields': 'key,title',
+        };
+        final uri = Uri.https('openlibrary.org', '/search.json', params);
+        final res = await http
+            .get(uri, headers: {'Accept': 'application/json'})
+            .timeout(const Duration(seconds: 8));
+        if (res.statusCode == 200) {
+          final body = jsonDecode(res.body);
+          final docs = body is Map ? body['docs'] : null;
+          if (docs is List) {
+            final targetTitle = cleanTitle.toLowerCase();
+            final exactKeys = <String>[];
+            final otherKeys = <String>[];
+            for (final raw in docs) {
+              if (raw is! Map || raw['key'] is! String) continue;
+              final key = raw['key'] as String;
+              final docTitle = '${raw['title'] ?? ''}'.trim().toLowerCase();
+              if (docTitle == targetTitle) {
+                exactKeys.add(key);
+              } else {
+                otherKeys.add(key);
+              }
+            }
+            workKeys.addAll(exactKeys);
+            workKeys.addAll(otherKeys);
+          }
+        }
+      } catch (_) {}
+    }
+
+    for (final key in workKeys.take(3)) {
+      if (!key.startsWith('/works/')) continue;
+      try {
+        final uri = Uri.parse('https://openlibrary.org$key.json');
+        final res = await http
+            .get(uri, headers: {'Accept': 'application/json'})
+            .timeout(const Duration(seconds: 6));
+        if (res.statusCode == 200) {
+          final data = jsonDecode(res.body);
+          if (data is Map) {
+            final desc = _parseOlDescription(data['description']);
+            if (desc != null) {
+              _olDescriptionCache[cacheKey] = desc;
+              return desc;
+            }
+          }
+        }
+      } catch (_) {}
+    }
+
+    return null;
+  }
+
+  /// Mengambil daftar buku trending (paling banyak dibaca pengguna)
+  static Future<JsonMap> getTrendingBooks() async {
+    try {
+      final headers = await _authHeaders();
+      if (headers == null) {
+        return {'success': false, 'data': <JsonMap>[]};
+      }
+      final res = await http
+          .get(
+            Uri.parse('${AuthService.baseUrl}/books/trending'),
+            headers: headers,
+          )
+          .timeout(const Duration(seconds: 10));
+      final body = jsonDecode(res.body) as JsonMap;
+      if (res.statusCode == 200 && body['success'] == true) {
+        return {
+          'success': true,
+          'data': (body['data'] as List<dynamic>? ?? [])
+              .map((e) => JsonMap.from(e as Map))
+              .toList(),
+        };
+      }
+      return {'success': false, 'data': <JsonMap>[]};
+    } catch (_) {
+      return {'success': false, 'data': <JsonMap>[]};
+    }
+  }
 }

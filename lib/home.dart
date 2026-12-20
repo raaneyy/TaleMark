@@ -89,7 +89,7 @@ class Book {
   });
 
   factory Book.fromJson(Map<String, dynamic> json) {
-    final rawRating = json['rating'];
+    final rawRating = json['rating'] ?? json['average_rating'];
     final parsedRating = rawRating is num
         ? rawRating.toDouble()
         : double.tryParse(rawRating?.toString() ?? '0') ?? 0.0;
@@ -201,6 +201,7 @@ class _HomeScreenState extends State<HomeScreen> {
   final TextEditingController _searchController = TextEditingController();
 
   List<Book> _apiBooks = [];
+  List<Book> _trendingBooks = [];
   int _bookTotal = 0;
   bool _isLoadingBooks = true;
   String? _errorMessage;
@@ -213,6 +214,86 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     _loadFilterOptions();
     _fetchBooks();
+    _fetchTrendingBooks();
+  }
+
+  Future<void> _fetchTrendingBooks() async {
+    final res = await BookService.getTrendingBooks();
+    if (!mounted) return;
+    if (res['success'] == true) {
+      final rawList = (res['data'] as List<dynamic>?) ?? [];
+      final books = rawList
+          .map((e) => Book.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList();
+      setState(() => _trendingBooks = books);
+      _enrichBooksWithOpenLibrary(books, isTrending: true);
+    }
+  }
+
+  Future<void> _enrichBooksWithOpenLibrary(
+    List<Book> books, {
+    required bool isTrending,
+  }) async {
+    final targets = books.take(20).toList();
+    bool changed = false;
+    final updated = List<Book>.of(books);
+
+    await Future.wait(
+      targets.asMap().entries.map((entry) async {
+        final idx = entry.key;
+        final book = entry.value;
+        final needsRating = book.rating <= 0;
+        final needsPages = book.pages == null || book.pages! <= 0;
+        if (!needsRating && !needsPages) return;
+
+        final meta = await BookService.fetchOpenLibraryMetadata(
+          title: book.title,
+          author: book.author,
+          isbn: book.isbn,
+        );
+        if (meta == null) return;
+
+        final newRating = (needsRating && meta.rating != null && meta.rating! > 0)
+            ? meta.rating!
+            : book.rating;
+        final newPages =
+            (needsPages && meta.totalPages != null && meta.totalPages! > 0)
+                ? meta.totalPages
+                : book.pages;
+
+        if (newRating != book.rating || newPages != book.pages) {
+          updated[idx] = Book(
+            idBuku: book.idBuku,
+            title: book.title,
+            author: book.author,
+            genre: book.genre,
+            country: book.country,
+            year: book.year,
+            synopsis: book.synopsis,
+            isbn: book.isbn,
+            rating: newRating,
+            pages: newPages,
+            match: book.match,
+            note: book.note,
+            friends: book.friends,
+            coverAsset: book.coverAsset,
+            coverUrl: book.coverUrl,
+          );
+          changed = true;
+        }
+      }),
+    );
+
+    if (!changed || !mounted) return;
+    if (isTrending && !identical(_trendingBooks, books)) return;
+    if (!isTrending && !identical(_apiBooks, books)) return;
+    setState(() {
+      if (isTrending) {
+        _trendingBooks = updated;
+      } else {
+        _apiBooks = updated;
+      }
+    });
   }
 
   @override
@@ -285,11 +366,13 @@ class _HomeScreenState extends State<HomeScreen> {
       );
       final total =
           int.tryParse(res['total']?.toString() ?? '') ?? rawList.length;
+      final books = rawList.map((e) => Book.fromJson(e)).toList();
       setState(() {
-        _apiBooks = rawList.map((e) => Book.fromJson(e)).toList();
+        _apiBooks = books;
         _bookTotal = total;
         _isLoadingBooks = false;
       });
+      _enrichBooksWithOpenLibrary(books, isTrending: false);
     } else {
       setState(() {
         _errorMessage = res['message']?.toString() ?? 'Gagal memuat buku.';
@@ -560,14 +643,32 @@ class _HomeScreenState extends State<HomeScreen> {
         .where((g) => g.isNotEmpty)
         .toList();
 
+    int? totalPages = book.pages;
+    double rating = book.rating;
+    if (totalPages == null || totalPages <= 0 || rating <= 0) {
+      final meta = await BookService.fetchOpenLibraryMetadata(
+        title: book.title,
+        author: book.author,
+        isbn: book.isbn,
+      );
+      if ((totalPages == null || totalPages <= 0) && meta?.totalPages != null) {
+        totalPages = meta!.totalPages;
+      }
+      if (rating <= 0 && meta?.rating != null) {
+        rating = meta!.rating!;
+      }
+    }
+
     final res = await BookService.addBookToLibrary(
       title: book.title,
       author: book.author,
+      isbn: book.isbn,
       publicationYear: int.tryParse(book.year ?? ''),
-      totalPages: book.pages,
+      totalPages: totalPages,
       genres: genres,
       status: 'Akan Dibaca (TBR)',
-      rating: book.rating,
+      rating: rating,
+      description: book.synopsis,
       coverUrl: book.coverUrl,
     );
 
@@ -666,7 +767,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final displayCatalog = _apiBooks.isNotEmpty ? _apiBooks : trending;
+    final displayCatalog = _trendingBooks.isNotEmpty
+        ? _trendingBooks
+        : (_apiBooks.isNotEmpty ? _apiBooks : trending);
   
     return Scaffold(
       body: IndexedStack(
@@ -681,6 +784,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   onRefresh: () async {
                     await _loadFilterOptions();
                     await _fetchBooks();
+                    await _fetchTrendingBooks();
                   },
                   child: ListView(
                     padding: const EdgeInsets.only(bottom: 90),
@@ -715,9 +819,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           title: 'Recommendation',
                         ),
                         const SizedBox(height: 10),
-                        const _FeaturedCard(),
-                        const SizedBox(height: 22),
-                        _buildAffinityList(),
+                        const RecommendationSection(),
                         const SizedBox(height: 22),
                         _buildCatalogSection(
                           title: 'Catalog & Trending',
@@ -1668,11 +1770,20 @@ class _TrendingTile extends StatelessWidget {
                             ),
                           ),
                         ),
-                        const Icon(Icons.star_border, size: 14),
+                        Icon(
+                          book.rating > 0
+                              ? Icons.star_rounded
+                              : Icons.star_border_rounded,
+                          size: 14,
+                          color: book.rating > 0 ? Colors.amber : kMuted,
+                        ),
                         const SizedBox(width: 2),
                         Text(
-                          '${book.rating}',
-                          style: const TextStyle(fontSize: 11),
+                          book.rating.toStringAsFixed(1),
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ],
                     ),
@@ -1695,6 +1806,19 @@ class _TrendingTile extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(color: kMuted, fontSize: 11),
                     ),
+                    if (book.synopsis != null && book.synopsis!.trim().isNotEmpty) ...[
+                      const SizedBox(height: 3),
+                      Text(
+                        book.synopsis!.trim(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: kMuted,
+                          fontSize: 11,
+                          fontStyle: FontStyle.italic,
+                        ),
+                      ),
+                    ],
                     const Spacer(),
                     Row(
                       children: [

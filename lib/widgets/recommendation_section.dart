@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
 import '../services/auth_services.dart';
+import '../services/book_service.dart';
 
 const _ink = Color(0xFF111111);
 const _muted = Color(0xFF6B6B70);
@@ -56,17 +57,56 @@ class _RecommendationSectionState extends State<RecommendationSection> {
         throw Exception('Gagal memuat rekomendasi (${res.statusCode}).');
       }
       final data = jsonDecode(res.body)['data'] as List;
+      final books = data
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .toList();
       if (!mounted) return;
       setState(() {
-        _books = data.cast<Map<String, dynamic>>();
+        _books = books;
         _loading = false;
       });
+      _enrichWithOpenLibrary(books);
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _error = e.toString().replaceFirst('Exception: ', '');
         _loading = false;
       });
+    }
+  }
+
+  Future<void> _enrichWithOpenLibrary(List<Map<String, dynamic>> books) async {
+    bool changed = false;
+    await Future.wait(
+      books.map((book) async {
+        final currentRating =
+            double.tryParse('${book['rating'] ?? book['average_rating'] ?? 0}') ??
+                0.0;
+        final currentPages = int.tryParse('${book['page'] ?? 0}') ?? 0;
+        if (currentRating > 0 && currentPages > 0) return;
+
+        final meta = await BookService.fetchOpenLibraryMetadata(
+          title: book['book_name']?.toString(),
+          author: book['author']?.toString(),
+          isbn: book['isbn']?.toString(),
+        );
+        if (meta == null) return;
+
+        if (currentRating <= 0 && meta.rating != null && meta.rating! > 0) {
+          book['rating'] = meta.rating;
+          changed = true;
+        }
+        if (currentPages <= 0 &&
+            meta.totalPages != null &&
+            meta.totalPages! > 0) {
+          book['page'] = meta.totalPages;
+          changed = true;
+        }
+      }),
+    );
+
+    if (changed && mounted) {
+      setState(() {});
     }
   }
 
@@ -77,6 +117,23 @@ class _RecommendationSectionState extends State<RecommendationSection> {
     try {
       final cover = book['cover'] as String?;
       final genre = (book['genre'] ?? '').toString();
+      int? totalPages = int.tryParse('${book['page'] ?? ''}');
+      double? rating =
+          double.tryParse('${book['rating'] ?? book['average_rating'] ?? ''}');
+      if (totalPages == null || totalPages <= 0 || rating == null || rating <= 0) {
+        final meta = await BookService.fetchOpenLibraryMetadata(
+          title: book['book_name']?.toString(),
+          author: book['author']?.toString(),
+          isbn: book['isbn']?.toString(),
+        );
+        if ((totalPages == null || totalPages <= 0) && meta?.totalPages != null) {
+          totalPages = meta!.totalPages;
+        }
+        if ((rating == null || rating <= 0) && meta?.rating != null) {
+          rating = meta!.rating;
+        }
+      }
+      final publicationYear = int.tryParse('${book['tahun'] ?? ''}');
       final res = await http
           .post(
             Uri.parse('${AuthService.baseUrl}/library-books'),
@@ -85,6 +142,9 @@ class _RecommendationSectionState extends State<RecommendationSection> {
               'title': book['book_name'],
               'author': book['author'] ?? 'Tidak diketahui',
               'status': 'Akan Dibaca (TBR)',
+              if (totalPages != null && totalPages > 0) 'total_pages': totalPages,
+              if (publicationYear != null) 'publication_year': publicationYear,
+              if (rating != null && rating > 0) 'rating': rating,
               if (cover != null) 'cover_url': cover,
               if (genre.isNotEmpty) 'genres': [genre],
             }),
@@ -167,6 +227,11 @@ class _RecommendationSectionState extends State<RecommendationSection> {
 
   Widget _featured(Map<String, dynamic> book) {
     final genre = (book['genre'] ?? '').toString();
+    final rating =
+        double.tryParse('${book['rating'] ?? book['average_rating'] ?? 0}') ??
+            0.0;
+    final synopsis = (book['synopsis'] ?? '').toString().trim();
+
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16),
       padding: const EdgeInsets.all(12),
@@ -190,7 +255,36 @@ class _RecommendationSectionState extends State<RecommendationSection> {
                   ),
                 _title('${book['book_name']}', 18),
                 _author(book),
-                const SizedBox(height: 16),
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    const Icon(Icons.star_rounded, size: 15, color: Colors.amber),
+                    const SizedBox(width: 4),
+                    Text(
+                      rating > 0 ? rating.toStringAsFixed(1) : '0.0',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: _ink,
+                      ),
+                    ),
+                  ],
+                ),
+                if (synopsis.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    synopsis,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontStyle: FontStyle.italic,
+                      color: _muted,
+                      fontSize: 11,
+                      height: 1.35,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 10),
                 Row(
                   children: [
                     Expanded(
@@ -216,9 +310,13 @@ class _RecommendationSectionState extends State<RecommendationSection> {
   }
 
   Widget _card(Map<String, dynamic> book) {
+    final rating =
+        double.tryParse('${book['rating'] ?? book['average_rating'] ?? 0}') ??
+            0.0;
     return SizedBox(
       width: 140,
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Stack(
             children: [
@@ -240,6 +338,17 @@ class _RecommendationSectionState extends State<RecommendationSection> {
           const SizedBox(height: 6),
           _title('${book['book_name']}', 14),
           _author(book),
+          const SizedBox(height: 3),
+          Row(
+            children: [
+              const Icon(Icons.star_rounded, size: 14, color: Colors.amber),
+              const SizedBox(width: 3),
+              Text(
+                rating > 0 ? rating.toStringAsFixed(1) : '0.0',
+                style: const TextStyle(fontSize: 11.5, color: _ink),
+              ),
+            ],
+          ),
         ],
       ),
     );
@@ -272,7 +381,7 @@ class _RecommendationSectionState extends State<RecommendationSection> {
         if (others.isNotEmpty) ...[
           const SizedBox(height: 22),
           SizedBox(
-            height: 220,
+            height: 248,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 16),
