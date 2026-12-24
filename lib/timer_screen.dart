@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 
 import 'dart:async';
 
@@ -209,7 +209,10 @@ class _TimerScreenState extends State<TimerScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(), // tombol back yang panah itu bakal muncul otomatis
+      appBar: AppBar(
+        title: const Text('Timer Membaca', style: TextStyle(fontFamily: 'Georgia', fontSize: 20, fontWeight: FontWeight.w600)),
+        centerTitle: true,
+      ),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -218,10 +221,12 @@ class _TimerScreenState extends State<TimerScreen> {
               _infoBacaan(),
               const SizedBox(height: 60),
               _lingkaranTimer(),
-              const SizedBox(height: 40),
+              const SizedBox(height: 20),
+              _presetDurasi(),
+              const SizedBox(height: 30),
               _tombolKontrol(),
               const SizedBox(height: 40),
-              // _kartuProgres(),
+              _kartuProgres(),
             ],
           ),
         ),
@@ -256,6 +261,24 @@ class _TimerScreenState extends State<TimerScreen> {
             ),
           ),
         ),
+        const SizedBox(width: 8),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            color: AppTheme.fieldColor,
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Row(
+            children: [
+              Icon(Icons.cloud_outlined, size: 16, color: AppTheme.muted),
+              const SizedBox(width: 6),
+              Text(
+                'Soft Rain',
+                style: TextStyle(fontSize: 12, color: AppTheme.muted),
+              ),
+            ],
+          ),
+        ),
       ],
     );
   }
@@ -272,7 +295,7 @@ class _TimerScreenState extends State<TimerScreen> {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const Text(
+          Text(
             'DEEP READING',
             style: TextStyle(
               fontSize: 11,
@@ -300,6 +323,44 @@ class _TimerScreenState extends State<TimerScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  // Preset durasi cepat
+  Widget _presetDurasi() {
+    const presets = [15, 25, 30, 45, 60];
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        for (final m in presets) ...[
+          GestureDetector(
+            onTap: sedangBerjalan
+                ? null
+                : () {
+                    setState(() {
+                      targetMenit = m;
+                      sisaDetik = m * 60;
+                    });
+                  },
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: targetMenit == m ? Colors.black : AppTheme.fieldColor,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Text(
+                '${m}m',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: targetMenit == m ? Colors.white : Colors.black87,
+                ),
+              ),
+            ),
+          ),
+          if (m != presets.last) const SizedBox(width: 8),
+        ],
+      ],
     );
   }
 
@@ -346,6 +407,89 @@ class _TimerScreenState extends State<TimerScreen> {
           borderRadius: BorderRadius.circular(12),
         ),
         child: Icon(icon, size: 20),
+      ),
+    );
+  }
+
+  // kartu progres buku
+  Widget _kartuProgres() {
+    double progres =
+        halamanSekarang / totalHalaman; // contohnya kalau 238/304 = 0.78
+    int persen = (progres * 100)
+        .round(); // hasilnya bisa dibulatin kayak gini 78
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Sampul buku untuk sementara kotak abu-abu
+          Container(width: 56, height: 76, color: AppTheme.fieldColor),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Text(
+                      'ACTIVE CODEX',
+                      style: TextStyle(
+                        fontSize: 11,
+                        letterSpacing: 0.8,
+                        color: AppTheme.muted,
+                      ),
+                    ),
+                    const Spacer(),
+                    Text(
+                      '$persen%',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+                Text(judulBuku, style: AppTheme.serif(size: 20)),
+                Text(
+                  '$penulis · $penerbit',
+                  style: TextStyle(fontSize: 12, color: AppTheme.muted),
+                ),
+                const SizedBox(height: 12),
+                LinearProgressIndicator(
+                  value: progres,
+                  minHeight: 4,
+                  color: Colors.black,
+                  backgroundColor: AppTheme.fieldColor,
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Text(
+                      'Page $halamanSekarang of $totalHalaman',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    const Spacer(),
+                    Text(
+                      estimasiSisa,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: AppTheme.muted,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

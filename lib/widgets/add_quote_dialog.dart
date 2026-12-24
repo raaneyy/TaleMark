@@ -1,26 +1,36 @@
 import 'dart:ui';
 
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 
+import '../l10n/app_strings.dart';
+import '../services/app_settings.dart';
+
+/// Menampilkan dialog untuk menambah kutipan.
+/// Mengembalikan teks kutipan, atau null jika dibatalkan.
 Future<String?> showAddQuoteDialog(
   BuildContext context, {
   String? initialQuote,
-}) {
-  return showDialog<String>(
+}) async {
+  final result = await showDialog<String>(
     context: context,
     barrierColor: Colors.black38,
     builder: (ctx) => _AddQuoteDialog(initialQuote: initialQuote),
-  ).then((result) {
-    if (result != null && result.isNotEmpty && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Kutipan berhasil disimpan!'),
-          behavior: SnackBarBehavior.floating,
+  );
+
+  if (result != null && result.isNotEmpty && context.mounted) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          AppStrings.t(
+            'Kutipan berhasil disimpan!',
+            'Quote saved successfully!',
+          ),
         ),
-      );
-    }
-    return result;
-  });
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+  return result;
 }
 
 class _AddQuoteDialog extends StatefulWidget {
@@ -33,11 +43,6 @@ class _AddQuoteDialog extends StatefulWidget {
 }
 
 class _AddQuoteDialogState extends State<_AddQuoteDialog> {
-  static const kInk = Color(0xFF111111);
-  static const kMuted = Color(0xFF6B6B70);
-  static const kChip = Color(0xFFF7F7F8);
-  static const kBorder = Color(0xFFE5E5EA);
-
   late final TextEditingController _quoteCtrl;
 
   @override
@@ -54,10 +59,16 @@ class _AddQuoteDialogState extends State<_AddQuoteDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final p = AppSettings.of(context).palette;
+    final kInk = p.ink;
+    final kMuted = p.muted;
+    final kChip = p.inset;
+    final kBorder = p.border;
+
     return BackdropFilter(
       filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
       child: Dialog(
-        backgroundColor: Colors.white,
+        backgroundColor: p.card,
         insetPadding: const EdgeInsets.symmetric(horizontal: 22, vertical: 24),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         child: SingleChildScrollView(
@@ -69,12 +80,12 @@ class _AddQuoteDialogState extends State<_AddQuoteDialog> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Row(
+                  Row(
                     children: [
                       Icon(Icons.format_quote_rounded, size: 24, color: kInk),
-                      SizedBox(width: 8),
+                      const SizedBox(width: 8),
                       Text(
-                        'Tambah Kutipan',
+                        AppStrings.t('Tambah Kutipan', 'Add Quote'),
                         style: TextStyle(
                           fontFamily: 'Newsreader',
                           fontSize: 22,
@@ -86,10 +97,10 @@ class _AddQuoteDialogState extends State<_AddQuoteDialog> {
                   ),
                   IconButton(
                     onPressed: () => Navigator.pop(context),
-                    icon: const Icon(Icons.close, size: 20, color: kMuted),
+                    icon: Icon(Icons.close, size: 20, color: kMuted),
                     padding: EdgeInsets.zero,
                     constraints: const BoxConstraints(),
-                    tooltip: 'Tutup',
+                    tooltip: AppStrings.t('Tutup', 'Close'),
                   ),
                 ],
               ),
@@ -109,22 +120,28 @@ class _AddQuoteDialogState extends State<_AddQuoteDialog> {
                   autofocus: true,
                   minLines: 4,
                   maxLines: 7,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontFamily: 'Newsreader',
                     fontSize: 16,
                     fontStyle: FontStyle.italic,
                     height: 1.45,
                     color: kInk,
                   ),
-                  decoration: const InputDecoration(
-                    hintText: '“Tulis kutipan yang berkesan di sini…”',
+                  decoration: InputDecoration(
+                    hintText: AppStrings.t(
+                      '“Tulis kutipan yang berkesan di sini…”',
+                      '“Write a memorable quote here…”',
+                    ),
                     hintStyle: TextStyle(
                       fontFamily: 'Newsreader',
                       fontSize: 15,
                       fontStyle: FontStyle.italic,
-                      color: Color(0xFF8E8E93),
+                      color: kMuted,
                     ),
+                    filled: false,
                     border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
                     isDense: true,
                     contentPadding: EdgeInsets.zero,
                   ),
@@ -138,13 +155,13 @@ class _AddQuoteDialogState extends State<_AddQuoteDialog> {
                       onPressed: () => Navigator.pop(context),
                       style: OutlinedButton.styleFrom(
                         padding: const EdgeInsets.symmetric(vertical: 13),
-                        side: const BorderSide(color: Color(0xFFD1D1D6)),
+                        side: BorderSide(color: kBorder),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
                         ),
                       ),
-                      child: const Text(
-                        'Batal',
+                      child: Text(
+                        AppStrings.t('Batal', 'Cancel'),
                         style: TextStyle(
                           color: kInk,
                           fontWeight: FontWeight.w600,
@@ -162,17 +179,17 @@ class _AddQuoteDialogState extends State<_AddQuoteDialog> {
                         Navigator.pop(context, text);
                       },
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: kInk,
-                        foregroundColor: Colors.white,
+                        backgroundColor: p.surfaceStrong,
+                        foregroundColor: p.onPrimary,
                         padding: const EdgeInsets.symmetric(vertical: 13),
                         elevation: 0,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
                         ),
                       ),
-                      child: const Text(
-                        'Simpan',
-                        style: TextStyle(
+                      child: Text(
+                        AppStrings.t('Simpan', 'Save'),
+                        style: const TextStyle(
                           fontWeight: FontWeight.w600,
                           fontSize: 14,
                         ),

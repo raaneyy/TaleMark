@@ -1,7 +1,5 @@
-import 'package:material_ui/material_ui.dart';
-
-import '../services/auth_services.dart';
-import 'talemark_header.dart';
+import 'package:flutter/material.dart';
+import '../kutipan_favorit_screen.dart';
 
 // ─────────────────────── Konstanta desain ───────────────────────
 const _kBg = Color(0xFFFAFAF8);
@@ -34,275 +32,63 @@ BoxDecoration _cardDecoration() => BoxDecoration(
   ],
 );
 
-// ─────────────────────── Filter periode ───────────────────────
-List<String> get _filters => [
-  'Minggu Ini',
-  'Bulan Ini',
-  'Tahun ${DateTime.now().year}',
-  'Semua',
+// ─────────────────────── Data (dummy) ───────────────────────
+const _filters = ['Minggu Ini', 'Bulan Ini', 'Tahun 2024', 'Semua'];
+
+const _streakDays = [
+  ('S', '5'),
+  ('S', '6'),
+  ('R', '7'),
+  ('K', '8'),
+  ('J', '9'),
+  ('S', '10'),
+  ('M', '11'),
 ];
 
 class _FavBook {
   final String title;
   final String author;
-  final String? coverUrl;
+  final String days;
+  final String? coverAsset;
 
-  const _FavBook({required this.title, required this.author, this.coverUrl});
-
-  factory _FavBook.fromJson(Map<String, dynamic> json) {
-    final rawCover = json['cover_url']?.toString().trim();
-    return _FavBook(
-      title: (json['title'] ?? '').toString(),
-      author: (json['author'] ?? '').toString(),
-      coverUrl: (rawCover == null || rawCover.isEmpty) ? null : rawCover,
-    );
-  }
+  const _FavBook(this.title, this.author, this.days, {this.coverAsset});
 }
 
-// ─────────────────────── Model Statistik ───────────────────────
-class ReadingStats {
-  final int? userId;
-  final String? userName;
-  final String? userEmail;
+const _favBooks = [
+  _FavBook(
+    'Hujan',
+    'Tere Liye',
+    '10 Days',
+    coverAsset: 'assets/images/hujan.jpeg',
+  ),
+  _FavBook(
+    'Aldebaran',
+    'Tere Liye',
+    '22 Days',
+    coverAsset: 'assets/images/aldebaran.jpeg',
+  ),
+  _FavBook(
+    'Invisible Cities',
+    'Italo Calvino',
+    '24 Days',
+  ),
+];
 
-  final int? currentStreak;
-  final int? longestStreak;
-  final String? lastReadDate;
-  final List<
-    ({String day, String dayName, String date, String fullDate, bool active})
-  >
-  streakDaysThisWeek;
+class _Genre {
+  final String name;
+  final int percent;
+  final int books;
+  final Color color;
 
-  final String? weeklyLabel;
-  final String? weeklyStartDate;
-  final String? weeklyEndDate;
-  final int? weeklyCompletedBooks;
-  final int? weeklyTotalPagesRead;
-  final num? weeklyAveragePagesPerDay;
-  final int? weeklyBookReviews;
-
-  final String? monthlyLabel;
-  final String? monthlyMonthName;
-  final String? monthlyStartDate;
-  final String? monthlyEndDate;
-  final int? monthlyCompletedBooks;
-  final int? monthlyTotalPagesRead;
-  final num? monthlyAveragePagesPerDay;
-  final int? monthlyBookReviews;
-
-  final String? yearlyLabel;
-  final int? yearlyYear;
-  final String? yearlyStartDate;
-  final String? yearlyEndDate;
-  final int? yearlyCompletedBooks;
-  final int? yearlyTotalPagesRead;
-  final num? yearlyAveragePagesPerDay;
-  final int? yearlyBookReviews;
-
-  final int? allTimeCompletedBooks;
-  final int? allTimeTotalPagesRead;
-  final int? allTimeCurrentlyReadingBooks;
-  final int? allTimeBookReviews;
-
-  final List<({String name, int books, int percent})> genrePreferences;
-
-  // Field berikut belum tersedia pada response GET /api/reading-statistics
-  final int? targetBooks;
-  final List<({String title, String author, String? coverUrl})>? favoriteBooks;
-
-  const ReadingStats({
-    this.userId,
-    this.userName,
-    this.userEmail,
-    this.currentStreak,
-    this.longestStreak,
-    this.lastReadDate,
-    this.streakDaysThisWeek = const [],
-    this.weeklyLabel,
-    this.weeklyStartDate,
-    this.weeklyEndDate,
-    this.weeklyCompletedBooks,
-    this.weeklyTotalPagesRead,
-    this.weeklyAveragePagesPerDay,
-    this.weeklyBookReviews,
-    this.monthlyLabel,
-    this.monthlyMonthName,
-    this.monthlyStartDate,
-    this.monthlyEndDate,
-    this.monthlyCompletedBooks,
-    this.monthlyTotalPagesRead,
-    this.monthlyAveragePagesPerDay,
-    this.monthlyBookReviews,
-    this.yearlyLabel,
-    this.yearlyYear,
-    this.yearlyStartDate,
-    this.yearlyEndDate,
-    this.yearlyCompletedBooks,
-    this.yearlyTotalPagesRead,
-    this.yearlyAveragePagesPerDay,
-    this.yearlyBookReviews,
-    this.allTimeCompletedBooks,
-    this.allTimeTotalPagesRead,
-    this.allTimeCurrentlyReadingBooks,
-    this.allTimeBookReviews,
-    this.genrePreferences = const [],
-    this.targetBooks,
-    this.favoriteBooks,
-  });
-
-  factory ReadingStats.fromJson(Map<String, dynamic> json) {
-    final rawData = json['data'];
-    final data = rawData is Map ? rawData : const <String, dynamic>{};
-
-    final rawUser = data['user'];
-    final user = rawUser is Map ? rawUser : const <String, dynamic>{};
-
-    final rawStreak = data['streak'];
-    final streak = rawStreak is Map ? rawStreak : const <String, dynamic>{};
-
-    final rawWeekly = data['weekly'];
-    final weekly = rawWeekly is Map ? rawWeekly : const <String, dynamic>{};
-
-    final rawMonthly = data['monthly'];
-    final monthly = rawMonthly is Map ? rawMonthly : const <String, dynamic>{};
-
-    final rawYearly = data['yearly'];
-    final yearly = rawYearly is Map ? rawYearly : const <String, dynamic>{};
-
-    final rawAllTime = data['all_time'];
-    final allTime = rawAllTime is Map ? rawAllTime : const <String, dynamic>{};
-
-    final rawDays = streak['days_this_week'];
-    final parsedDays =
-        <
-          ({
-            String day,
-            String dayName,
-            String date,
-            String fullDate,
-            bool active,
-          })
-        >[];
-    if (rawDays is List) {
-      for (final item in rawDays) {
-        if (item is Map) {
-          final day = (item['day'] ?? '').toString();
-          final dayName = (item['day_name'] ?? '').toString();
-          final date = (item['date'] ?? '').toString();
-          final fullDate = (item['full_date'] ?? '').toString();
-          final active = item['active'] == true;
-          parsedDays.add((
-            day: day,
-            dayName: dayName,
-            date: date,
-            fullDate: fullDate,
-            active: active,
-          ));
-        }
-      }
-    }
-
-    final rawGenres = data['genre_preferences'];
-    final parsedGenres = <({String name, int books, int percent})>[];
-    if (rawGenres is List) {
-      for (final item in rawGenres) {
-        if (item is Map) {
-          final name = (item['name'] ?? '').toString().trim();
-          if (name.isEmpty) continue;
-          final books = (item['books'] as num?)?.toInt() ?? 0;
-          final percent = (item['percent'] as num?)?.toInt() ?? 0;
-          parsedGenres.add((name: name, books: books, percent: percent));
-        }
-      }
-    }
-
-    return ReadingStats(
-      userId: (user['id'] as num?)?.toInt(),
-      userName: user['name']?.toString(),
-      userEmail: user['email']?.toString(),
-      currentStreak: (streak['current_streak'] as num?)?.toInt(),
-      longestStreak: (streak['longest_streak'] as num?)?.toInt(),
-      lastReadDate: streak['last_read_date']?.toString(),
-      streakDaysThisWeek: parsedDays,
-      weeklyLabel: weekly['label']?.toString(),
-      weeklyStartDate: weekly['start_date']?.toString(),
-      weeklyEndDate: weekly['end_date']?.toString(),
-      weeklyCompletedBooks: (weekly['completed_books'] as num?)?.toInt(),
-      weeklyTotalPagesRead: (weekly['total_pages_read'] as num?)?.toInt(),
-      weeklyAveragePagesPerDay: weekly['average_pages_per_day'] as num?,
-      weeklyBookReviews: (weekly['book_reviews'] as num?)?.toInt(),
-      monthlyLabel: monthly['label']?.toString(),
-      monthlyMonthName: monthly['month_name']?.toString(),
-      monthlyStartDate: monthly['start_date']?.toString(),
-      monthlyEndDate: monthly['end_date']?.toString(),
-      monthlyCompletedBooks: (monthly['completed_books'] as num?)?.toInt(),
-      monthlyTotalPagesRead: (monthly['total_pages_read'] as num?)?.toInt(),
-      monthlyAveragePagesPerDay: monthly['average_pages_per_day'] as num?,
-      monthlyBookReviews: (monthly['book_reviews'] as num?)?.toInt(),
-      yearlyLabel: yearly['label']?.toString(),
-      yearlyYear: (yearly['year'] as num?)?.toInt(),
-      yearlyStartDate: yearly['start_date']?.toString(),
-      yearlyEndDate: yearly['end_date']?.toString(),
-      yearlyCompletedBooks: (yearly['completed_books'] as num?)?.toInt(),
-      yearlyTotalPagesRead: (yearly['total_pages_read'] as num?)?.toInt(),
-      yearlyAveragePagesPerDay: yearly['average_pages_per_day'] as num?,
-      yearlyBookReviews: (yearly['book_reviews'] as num?)?.toInt(),
-      allTimeCompletedBooks: (allTime['total_completed_books'] as num?)
-          ?.toInt(),
-      allTimeTotalPagesRead: (allTime['total_pages_read'] as num?)?.toInt(),
-      allTimeCurrentlyReadingBooks: (allTime['currently_reading_books'] as num?)
-          ?.toInt(),
-      allTimeBookReviews: (allTime['book_reviews'] as num?)?.toInt(),
-      genrePreferences: parsedGenres,
-    );
-  }
-
-  ({
-    int? completedBooks,
-    int? totalPagesRead,
-    int? bookReviews,
-    int? targetBooks,
-  })
-  periodForFilter(int filterIndex) {
-    switch (filterIndex) {
-      case 0:
-        return (
-          completedBooks: weeklyCompletedBooks,
-          totalPagesRead: weeklyTotalPagesRead,
-          bookReviews: weeklyBookReviews,
-          targetBooks: targetBooks,
-        );
-      case 1:
-        return (
-          completedBooks: monthlyCompletedBooks,
-          totalPagesRead: monthlyTotalPagesRead,
-          bookReviews: monthlyBookReviews,
-          targetBooks: targetBooks,
-        );
-      case 2:
-        return (
-          completedBooks: yearlyCompletedBooks,
-          totalPagesRead: yearlyTotalPagesRead,
-          bookReviews: yearlyBookReviews,
-          targetBooks: targetBooks,
-        );
-      case 3:
-        return (
-          completedBooks: allTimeCompletedBooks,
-          totalPagesRead: allTimeTotalPagesRead,
-          bookReviews: allTimeBookReviews,
-          targetBooks: targetBooks,
-        );
-      default:
-        return (
-          completedBooks: null,
-          totalPagesRead: null,
-          bookReviews: null,
-          targetBooks: null,
-        );
-    }
-  }
+  const _Genre(this.name, this.percent, this.books, this.color);
 }
+
+const _genres = [
+  _Genre('Sastra Klasik', 45, 15, Color(0xFF111111)),
+  _Genre('Filsafat & Eksistensialisme', 30, 10, Color(0xFF5E5A52)),
+  _Genre('Realisme Magis', 15, 5, Color(0xFF6E6E6B)),
+  _Genre('Lainnya / Esai Kritik', 10, 4, Color(0xFFC4C6C4)),
+];
 
 // ─────────────────────── Stats Screen ───────────────────────
 class StatsScreen extends StatefulWidget {
@@ -321,43 +107,6 @@ class StatsScreen extends StatefulWidget {
 
 class _StatsScreenState extends State<StatsScreen> {
   int _filter = 0;
-  ReadingStats? _stats;
-  List<_FavBook> _favoriteBooks = const [];
-  bool _isLoading = true;
-  String? _errorMessage;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadStats();
-  }
-
-  Future<void> _loadStats() async {
-    setState(() {
-      _isLoading = true;
-      _errorMessage = null;
-    });
-    try {
-      final statsFuture = AuthService.getReadingStatistics();
-      final favsFuture = AuthService.getFavoriteBooks();
-      final json = await statsFuture;
-      final favsJson = await favsFuture;
-      if (!mounted) return;
-      setState(() {
-        _stats = ReadingStats.fromJson(json);
-        _favoriteBooks = favsJson.map(_FavBook.fromJson).toList();
-        _isLoading = false;
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _stats = null;
-        _favoriteBooks = const [];
-        _errorMessage = e.toString().replaceFirst('Exception: ', '');
-        _isLoading = false;
-      });
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -368,141 +117,83 @@ class _StatsScreenState extends State<StatsScreen> {
           : null,
       body: SafeArea(
         bottom: false,
-        child: RefreshIndicator(
-          color: _kInk,
-          onRefresh: _loadStats,
-          child: ListView(
-            padding: const EdgeInsets.only(bottom: 28),
-            children: [
-              const TaleMarkHeader(),
-              const SizedBox(height: 10),
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 16),
-                child: Text(
-                  'Statistik Baca',
-                  style: TextStyle(
-                    fontFamily: _kSerif,
-                    fontSize: 26,
-                    fontWeight: FontWeight.w500,
-                    color: _kInk,
-                  ),
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+          children: [
+            const _Brand(),
+            const SizedBox(height: 14),
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 4),
+              child: Text(
+                'Statistik Baca',
+                style: TextStyle(
+                  fontFamily: _kSerif,
+                  fontSize: 26,
+                  fontWeight: FontWeight.w500,
+                  color: _kInk,
                 ),
               ),
-              const SizedBox(height: 18),
-              _FilterChips(
-                selected: _filter,
-                onChanged: (i) => setState(() => _filter = i),
-              ),
-              if (_isLoading) ...[
-                const SizedBox(height: 14),
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 16),
-                  child: LinearProgressIndicator(
-                    minHeight: 2,
-                    color: _kInk,
-                    backgroundColor: _kTrack,
-                  ),
-                ),
-              ],
-              if (_errorMessage != null) ...[
-                const SizedBox(height: 14),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: _ErrorBanner(
-                    message: _errorMessage!,
-                    onRetry: _loadStats,
-                  ),
-                ),
-              ],
-              const SizedBox(height: 22),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: _StreakCard(
-                  currentStreak: _stats?.currentStreak,
-                  streakDays: _stats?.streakDaysThisWeek,
-                ),
-              ),
-              const SizedBox(height: 14),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: _SummaryGrid(stats: _stats, filterIndex: _filter),
-              ),
-              const SizedBox(height: 22),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: _FavoriteBooksCard(books: _favoriteBooks),
-              ),
-              const SizedBox(height: 22),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: _GenreCard(
-                  genrePreferences: _stats?.genrePreferences ?? const [],
-                ),
-              ),
-            ],
-          ),
+            ),
+            const SizedBox(height: 18),
+            _FilterChips(
+              selected: _filter,
+              onChanged: (i) => setState(() => _filter = i),
+            ),
+            const SizedBox(height: 22),
+            const _StreakCard(),
+            const SizedBox(height: 14),
+            const _SummaryGrid(),
+            const SizedBox(height: 22),
+            const _WeeklyRecapCard(),
+            const SizedBox(height: 22),
+            const _FavoriteBooksCard(),
+            const SizedBox(height: 22),
+            const _GenreCard(),
+          ],
         ),
       ),
     );
   }
 }
 
-class _ErrorBanner extends StatelessWidget {
-  final String message;
-  final VoidCallback onRetry;
-
-  const _ErrorBanner({required this.message, required this.onRetry});
+// ─────────────────────── Brand ───────────────────────
+class _Brand extends StatelessWidget {
+  const _Brand();
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: _kInset,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: _kTrack),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.error_outline_rounded, size: 18, color: _kBody),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              message,
-              style: const TextStyle(
-                fontFamily: _kSans,
-                fontSize: 12.5,
-                color: _kBody,
-              ),
-            ),
+    return Row(
+      children: [
+        const SizedBox(width: 4),
+        Container(
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(10),
           ),
-          TextButton(
-            onPressed: onRetry,
-            style: TextButton.styleFrom(
-              foregroundColor: _kInk,
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              minimumSize: Size.zero,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            ),
-            child: const Text(
-              'Coba Lagi',
-              style: TextStyle(
-                fontFamily: _kSans,
-                fontSize: 12.5,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
+          padding: const EdgeInsets.all(4),
+          child: Image.asset(
+            'assets/images/logo_talemark.png',
+            fit: BoxFit.contain,
+            errorBuilder: (ctx, err, stack) =>
+                const Icon(Icons.auto_stories_outlined, size: 20, color: _kInk),
           ),
-        ],
-      ),
+        ),
+        const SizedBox(width: 12),
+        const Text(
+          'TaleMark',
+          style: TextStyle(
+            fontFamily: _kSerif,
+            fontSize: 22,
+            fontWeight: FontWeight.w700, // bold
+            color: _kInk,
+          ),
+        ),
+      ],
     );
   }
 }
-
-// ─────────────────────── Brand ───────────────────────
-/// Alias untuk kompatibilitas jika masih ada yang memanggil _Brand
-typedef _Brand = TaleMarkHeader;
 
 // ─────────────────────── Filter chips ───────────────────────
 class _FilterChips extends StatelessWidget {
@@ -513,13 +204,12 @@ class _FilterChips extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final filters = _filters;
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      padding: const EdgeInsets.symmetric(horizontal: 4),
       child: Row(
         children: [
-          for (int i = 0; i < filters.length; i++) ...[
+          for (int i = 0; i < _filters.length; i++) ...[
             GestureDetector(
               onTap: () => onChanged(i),
               child: AnimatedContainer(
@@ -533,7 +223,7 @@ class _FilterChips extends StatelessWidget {
                   borderRadius: BorderRadius.circular(100),
                 ),
                 child: Text(
-                  filters[i],
+                  _filters[i],
                   style: TextStyle(
                     fontFamily: _kSans,
                     fontSize: 14,
@@ -543,7 +233,7 @@ class _FilterChips extends StatelessWidget {
                 ),
               ),
             ),
-            if (i != filters.length - 1) const SizedBox(width: 10),
+            if (i != _filters.length - 1) const SizedBox(width: 10),
           ],
         ],
       ),
@@ -553,45 +243,10 @@ class _FilterChips extends StatelessWidget {
 
 // ─────────────────────── Streak card ───────────────────────
 class _StreakCard extends StatelessWidget {
-  final int? currentStreak;
-  final List<
-    ({String day, String dayName, String date, String fullDate, bool active})
-  >?
-  streakDays;
-
-  const _StreakCard({this.currentStreak, this.streakDays});
+  const _StreakCard();
 
   @override
   Widget build(BuildContext context) {
-    const dayInitials = ['S', 'S', 'R', 'K', 'J', 'S', 'M'];
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-
-    final activeDates = <String>{};
-    if (streakDays != null) {
-      for (final item in streakDays!) {
-        if (item.active && item.fullDate.isNotEmpty) {
-          activeDates.add(item.fullDate);
-        }
-      }
-    }
-
-    // 7 hari terakhir (6 hari lalu sampai hari ini), sama seperti backend
-    final days = List.generate(7, (i) {
-      final date = today.subtract(Duration(days: 6 - i));
-      final fullDate =
-          '${date.year.toString().padLeft(4, '0')}-'
-          '${date.month.toString().padLeft(2, '0')}-'
-          '${date.day.toString().padLeft(2, '0')}';
-      return (
-        day: dayInitials[date.weekday - 1],
-        date: date.day.toString(),
-        active: activeDates.contains(fullDate),
-      );
-    });
-
-    final count = currentStreak ?? 0;
-
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
@@ -599,17 +254,13 @@ class _StreakCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          const Row(
             children: [
-              const Icon(
-                Icons.local_fire_department_rounded,
-                size: 18,
-                color: _kInk,
-              ),
-              const SizedBox(width: 2),
+              Icon(Icons.local_fire_department_rounded, size: 18, color: _kInk),
+              SizedBox(width: 2),
               Text(
-                '$count DAYS STREAK',
-                style: const TextStyle(
+                '7 DAYS STREAK IN THIS WEEK',
+                style: TextStyle(
                   fontFamily: _kSans,
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
@@ -622,12 +273,12 @@ class _StreakCard extends StatelessWidget {
           const SizedBox(height: 10),
           Row(
             children: [
-              for (final d in days)
+              for (final d in _streakDays)
                 Expanded(
                   child: Column(
                     children: [
                       Text(
-                        d.day,
+                        d.$1,
                         style: const TextStyle(
                           fontFamily: _kSans,
                           fontSize: 11,
@@ -641,17 +292,16 @@ class _StreakCard extends StatelessWidget {
                         margin: const EdgeInsets.symmetric(horizontal: 4),
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
-                          color: d.active ? _kInk : _kInset,
+                          color: _kInk,
                           borderRadius: BorderRadius.circular(5),
-                          border: d.active ? null : Border.all(color: _kTrack),
                         ),
                         child: Text(
-                          d.date,
-                          style: TextStyle(
+                          d.$2,
+                          style: const TextStyle(
                             fontFamily: _kSans,
                             fontSize: 12,
                             fontWeight: FontWeight.w500,
-                            color: d.active ? Colors.white : _kMuted,
+                            color: Colors.white,
                           ),
                         ),
                       ),
@@ -667,51 +317,12 @@ class _StreakCard extends StatelessWidget {
 }
 
 // ─────────────────────── Summary grid ───────────────────────
-String _formatThousands(int value) {
-  final isNegative = value < 0;
-  final str = value.abs().toString();
-  final buf = StringBuffer();
-  if (isNegative) buf.write('-');
-  for (int i = 0; i < str.length; i++) {
-    final remaining = str.length - i;
-    if (i > 0 && remaining % 3 == 0) buf.write('.');
-    buf.write(str[i]);
-  }
-  return buf.toString();
-}
-
 class _SummaryGrid extends StatelessWidget {
-  final ReadingStats? stats;
-  final int filterIndex;
-
-  const _SummaryGrid({this.stats, this.filterIndex = 0});
+  const _SummaryGrid();
 
   @override
   Widget build(BuildContext context) {
-    final period = stats?.periodForFilter(filterIndex);
-    final completedBooks = period?.completedBooks;
-    final totalPagesRead = period?.totalPagesRead;
-    final bookReviews = period?.bookReviews;
-    final targetBooks = period?.targetBooks;
-
-    final reviewsText = '${bookReviews ?? 0} Books';
-    final pagesText = _formatThousands(totalPagesRead ?? 0);
-    final String avgPagesText;
-    if (totalPagesRead == null ||
-        totalPagesRead == 0 ||
-        completedBooks == null ||
-        completedBooks == 0) {
-      avgPagesText = '0 hal/buku';
-    } else {
-      avgPagesText = '~${(totalPagesRead / completedBooks).round()} hal/buku';
-    }
-    final completedText = '${completedBooks ?? 0} Buku';
-    final progressValue =
-        (completedBooks != null && targetBooks != null && targetBooks > 0)
-        ? (completedBooks / targetBooks).clamp(0.0, 1.0)
-        : 0.0;
-
-    return Row(
+    return const Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(
@@ -722,8 +333,8 @@ class _SummaryGrid extends StatelessWidget {
                 icon: Icons.menu_book_outlined,
                 minHeight: 112,
                 child: Text(
-                  reviewsText,
-                  style: const TextStyle(
+                  '10 Books',
+                  style: TextStyle(
                     fontFamily: _kSerif,
                     fontSize: 22,
                     fontWeight: FontWeight.w500,
@@ -731,7 +342,7 @@ class _SummaryGrid extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(height: 12),
+              SizedBox(height: 12),
               _MetricCard(
                 label: 'HALAMAN',
                 icon: Icons.menu_book_outlined,
@@ -741,21 +352,21 @@ class _SummaryGrid extends StatelessWidget {
                   textBaseline: TextBaseline.alphabetic,
                   children: [
                     Text(
-                      pagesText,
-                      style: const TextStyle(
+                      '9.840',
+                      style: TextStyle(
                         fontFamily: _kSerif,
                         fontSize: 24,
                         fontWeight: FontWeight.w500,
                         color: _kInk,
                       ),
                     ),
-                    const SizedBox(width: 6),
+                    SizedBox(width: 6),
                     Flexible(
                       child: Text(
-                        avgPagesText,
+                        '~317 hal/buku',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontFamily: _kSerif,
                           fontSize: 11,
                           color: _kBody,
@@ -768,7 +379,7 @@ class _SummaryGrid extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(width: 12),
+        SizedBox(width: 12),
         Expanded(
           child: _MetricCard(
             label: 'BUKU TUNTAS',
@@ -777,16 +388,16 @@ class _SummaryGrid extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  completedText,
-                  style: const TextStyle(
+                  '20 Buku',
+                  style: TextStyle(
                     fontFamily: _kSerif,
                     fontSize: 22,
                     fontWeight: FontWeight.w500,
                     color: _kInk,
                   ),
                 ),
-                const SizedBox(height: 14),
-                _ProgressBar(value: progressValue),
+                SizedBox(height: 14),
+                _ProgressBar(value: 0.83),
               ],
             ),
           ),
@@ -871,11 +482,192 @@ class _ProgressBar extends StatelessWidget {
   }
 }
 
+// ─────────────────────── Rekap Mingguan ───────────────────────
+class _WeeklyRecapCard extends StatelessWidget {
+  const _WeeklyRecapCard();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(16, 18, 16, 18),
+      decoration: _cardDecoration(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(
+            children: [
+              Icon(Icons.calendar_today_rounded, size: 16, color: _kInk),
+              SizedBox(width: 8),
+              Text(
+                'Rekap Mingguan',
+                style: TextStyle(
+                  fontFamily: _kSerif,
+                  fontSize: 19,
+                  fontWeight: FontWeight.w500,
+                  color: _kInk,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            '18 Nov – 24 Nov 2026',
+            style: TextStyle(
+              fontFamily: _kSans,
+              fontSize: 12,
+              color: _kMuted,
+            ),
+          ),
+          const SizedBox(height: 16),
+          // Weekly stats row
+          Row(
+            children: [
+              _recapStat('Buku Dibaca', '3', Icons.menu_book_outlined),
+              const SizedBox(width: 12),
+              _recapStat('Halaman', '247', Icons.description_outlined),
+              const SizedBox(width: 12),
+              _recapStat('Waktu Baca', '4.5 jam', Icons.timer_outlined),
+            ],
+          ),
+          const SizedBox(height: 16),
+          // Daily reading bar chart
+          const Text(
+            'AKTIVITAS HARIAN',
+            style: TextStyle(
+              fontFamily: _kSans,
+              fontSize: 10.5,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 1.1,
+              color: _kBody,
+            ),
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            height: 60,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                _dayBar('Sen', 0.6),
+                _dayBar('Sel', 0.9),
+                _dayBar('Rab', 0.3),
+                _dayBar('Kam', 0.7),
+                _dayBar('Jum', 1.0),
+                _dayBar('Sab', 0.5),
+                _dayBar('Min', 0.8),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          // Summary text
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: _kInset,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: const Row(
+              children: [
+                Icon(Icons.emoji_events_outlined, size: 18, color: _kInk),
+                SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Kamu membaca 15% lebih banyak dari minggu lalu. Terus semangat! 🎉',
+                    style: TextStyle(
+                      fontFamily: _kSans,
+                      fontSize: 13,
+                      height: 1.4,
+                      color: _kBody,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  static Widget _recapStat(String label, String value, IconData icon) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+        decoration: BoxDecoration(
+          color: _kInset,
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Column(
+          children: [
+            Icon(icon, size: 18, color: _kInk),
+            const SizedBox(height: 6),
+            Text(
+              value,
+              style: const TextStyle(
+                fontFamily: _kSerif,
+                fontSize: 18,
+                fontWeight: FontWeight.w600,
+                color: _kInk,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              label,
+              style: const TextStyle(
+                fontFamily: _kSans,
+                fontSize: 11,
+                color: _kMuted,
+              ),
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  static Widget _dayBar(String day, double value) {
+    return Expanded(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 3),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            Expanded(
+              child: Align(
+                alignment: Alignment.bottomCenter,
+                child: FractionallySizedBox(
+                  heightFactor: value.clamp(0.05, 1.0),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: _kInk,
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              day,
+              style: const TextStyle(
+                fontFamily: _kSans,
+                fontSize: 10,
+                fontWeight: FontWeight.w500,
+                color: _kMuted,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 // ─────────────────────── Favorite books ───────────────────────
 class _FavoriteBooksCard extends StatelessWidget {
-  final List<_FavBook> books;
-
-  const _FavoriteBooksCard({required this.books});
+  const _FavoriteBooksCard();
 
   @override
   Widget build(BuildContext context) {
@@ -886,42 +678,53 @@ class _FavoriteBooksCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 4),
-            child: Text(
-              'Favorite Books',
-              style: TextStyle(
-                fontFamily: _kSerif,
-                fontSize: 19,
-                fontWeight: FontWeight.w500,
-                color: _kInk,
-              ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Favorite Books',
+                    style: TextStyle(
+                      fontFamily: _kSerif,
+                      fontSize: 19,
+                      fontWeight: FontWeight.w500,
+                      color: _kInk,
+                    ),
+                  ),
+                ),
+                GestureDetector(
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const KutipanFavoritScreen()),
+                  ),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.format_quote_rounded, size: 16, color: _kBody),
+                      SizedBox(width: 4),
+                      Text(
+                        'Kutipan',
+                        style: TextStyle(
+                          fontFamily: _kSans,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: _kBody,
+                        ),
+                      ),
+                      SizedBox(width: 2),
+                      Icon(Icons.chevron_right_rounded, size: 16, color: _kBody),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 16),
-          if (books.isEmpty)
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 18),
-              decoration: BoxDecoration(
-                color: _kInset,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: const Text(
-                'Belum ada buku favorit',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontFamily: _kSans,
-                  fontSize: 13.5,
-                  color: _kMuted,
-                ),
-              ),
-            )
-          else
-            for (int i = 0; i < books.length; i++) ...[
-              _FavBookTile(book: books[i]),
-              if (i != books.length - 1) const SizedBox(height: 14),
-            ],
+          for (int i = 0; i < _favBooks.length; i++) ...[
+            _FavBookTile(book: _favBooks[i]),
+            if (i != _favBooks.length - 1) const SizedBox(height: 14),
+          ],
         ],
       ),
     );
@@ -950,10 +753,10 @@ class _FavBookTile extends StatelessWidget {
             child: SizedBox(
               width: 34,
               height: 48,
-              child: book.coverUrl == null
+              child: book.coverAsset == null
                   ? placeholder
-                  : Image.network(
-                      book.coverUrl!,
+                  : Image.asset(
+                      book.coverAsset!,
                       fit: BoxFit.cover,
                       errorBuilder: (ctx, err, stack) => placeholder,
                     ),
@@ -990,6 +793,23 @@ class _FavBookTile extends StatelessWidget {
               ],
             ),
           ),
+          const SizedBox(width: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            decoration: BoxDecoration(
+              color: _kInk,
+              borderRadius: BorderRadius.circular(5),
+            ),
+            child: Text(
+              book.days,
+              style: const TextStyle(
+                fontFamily: _kSans,
+                fontSize: 11.5,
+                fontWeight: FontWeight.w500,
+                color: Colors.white,
+              ),
+            ),
+          ),
           const SizedBox(width: 4),
         ],
       ),
@@ -999,28 +819,10 @@ class _FavBookTile extends StatelessWidget {
 
 // Bagian Kartu Genre di Statistik
 class _GenreCard extends StatelessWidget {
-  static const _palette = [
-    Color(0xFF111111),
-    Color(0xFF5E5A52),
-    Color(0xFF6E6E6B),
-    Color(0xFFC4C6C4),
-  ];
-
-  final List<({String name, int books, int percent})> genrePreferences;
-
-  const _GenreCard({required this.genrePreferences});
-
-  Color _colorFor(int index, String name) {
-    if (name.toLowerCase().startsWith('lainnya')) {
-      return _palette.last;
-    }
-    return _palette[index % _palette.length];
-  }
+  const _GenreCard();
 
   @override
   Widget build(BuildContext context) {
-    final hasPositivePercent = genrePreferences.any((g) => g.percent > 0);
-
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(16, 18, 16, 20),
@@ -1028,7 +830,7 @@ class _GenreCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // ── Judul kartu (dipindah ke atas) ──
+        // ── Judul kartu (dipindah ke atas) ──
           const Text(
             'Preferensi Bacaan',
             style: TextStyle(
@@ -1050,100 +852,74 @@ class _GenreCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 14),
-          if (genrePreferences.isEmpty)
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 18),
-              decoration: BoxDecoration(
-                color: _kInset,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: const Text(
-                'Belum ada data genre. Tambahkan buku dengan genre ke library-mu.',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontFamily: _kSans,
-                  fontSize: 13.5,
-                  color: _kMuted,
-                ),
-              ),
-            )
-          else ...[
-            if (hasPositivePercent) ...[
-              // ── Garis persentase semua genre ──
-              ClipRRect(
-                borderRadius: BorderRadius.circular(100),
-                child: SizedBox(
-                  height: 8,
-                  child: Row(
-                    children: [
-                      for (int i = 0; i < genrePreferences.length; i++)
-                        if (genrePreferences[i].percent > 0)
-                          Expanded(
-                            flex: genrePreferences[i].percent,
-                            child: Container(
-                              color: _colorFor(i, genrePreferences[i].name),
-                            ),
-                          ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 14),
-            ],
 
-            // ── Daftar genre (sekarang di bawah judul) ──
-            for (int i = 0; i < genrePreferences.length; i++)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 10,
-                      height: 10,
-                      decoration: BoxDecoration(
-                        color: _colorFor(i, genrePreferences[i].name),
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
+          // ── Garis persentase semua genre ──
+          ClipRRect(
+            borderRadius: BorderRadius.circular(100),
+            child: SizedBox(
+              height: 8,
+              child: Row(
+                children: [
+                  for (final g in _genres)
                     Expanded(
-                      child: Text(
-                        genrePreferences[i].name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontFamily: _kSans,
-                          fontSize: 14,
-                          color: _kInk,
-                        ),
-                      ),
+                      flex: g.percent,
+                      child: Container(color: g.color),
                     ),
-                    Text.rich(
-                      TextSpan(
-                        style: const TextStyle(
-                          fontFamily: _kSans,
-                          fontSize: 13.5,
-                          color: _kBody,
-                        ),
-                        children: [
-                          TextSpan(
-                            text: '${genrePreferences[i].percent}%',
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w700,
-                              color: _kInk,
-                            ),
-                          ),
-                          TextSpan(
-                            text: ' (${genrePreferences[i].books} buku)',
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
+                ],
               ),
-          ],
+            ),
+          ),
+          const SizedBox(height: 14),
+
+          // ── Daftar genre (sekarang di bawah judul) ──
+          for (final g in _genres)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Row(
+                children: [
+                  Container(
+                    width: 10,
+                    height: 10,
+                    decoration: BoxDecoration(
+                      color: g.color,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      g.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontFamily: _kSans,
+                        fontSize: 14,
+                        color: _kInk,
+                      ),
+                    ),
+                  ),
+                  Text.rich(
+                    TextSpan(
+                      style: const TextStyle(
+                        fontFamily: _kSans,
+                        fontSize: 13.5,
+                        color: _kBody,
+                      ),
+                      children: [
+                        TextSpan(
+                          text: '${g.percent}%',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w700,
+                            color: _kInk,
+                          ),
+                        ),
+                        TextSpan(text: ' (${g.books} buku)'),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
         ],
       ),
     );

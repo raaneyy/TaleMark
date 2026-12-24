@@ -1,14 +1,17 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 
+import 'app_theme.dart';
 import 'book_detail_screen.dart';
+import 'l10n/app_strings.dart';
 import 'services/book_service.dart';
 
 // ─────────────────────── Konstanta desain ───────────────────────
-const _kBg = Color(0xFFFAFAF8);
-const _kCard = Colors.white;
-const _kInk = Color(0xFF111111);
-const _kMuted = Color(0xFF8A8A86);
-const _kTrack = Color(0xFFF1F1EF); // latar tab & chip tidak aktif
+AppPalette get _p => AppSettings.instance.palette;
+Color get _kBg => _p.bg;
+Color get _kCard => _p.card;
+Color get _kInk => _p.ink;
+Color get _kMuted => _p.muted;
+Color get _kTrack => _p.track;
 const _kSerif = 'Newsreader';
 const _kSans = 'Inter';
 
@@ -16,7 +19,14 @@ const _kSans = 'Inter';
 /// Aplikasi sebenarnya tetap dijalankan dari main.dart.
 void main() {
   runApp(
-    const MaterialApp(debugShowCheckedModeBanner: false, home: LibraryScreen()),
+    AnimatedBuilder(
+      animation: AppSettings.instance,
+      builder: (_, _) => MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.current,
+        home: const LibraryScreen(),
+      ),
+    ),
   );
 }
 
@@ -102,12 +112,7 @@ class BookModel {
     this.quotes = const [],
   });
 
-  BookModel copyWith({
-    bool? isFavorite,
-    int? totalPages,
-    double? rating,
-    double? progress,
-  }) {
+  BookModel copyWith({bool? isFavorite}) {
     return BookModel(
       idBuku: idBuku,
       libraryId: libraryId,
@@ -117,10 +122,10 @@ class BookModel {
       genre: genre,
       coverTopColor: coverTopColor,
       coverBottomColor: coverBottomColor,
-      progress: progress ?? this.progress,
-      totalPages: totalPages ?? this.totalPages,
+      progress: progress,
+      totalPages: totalPages,
       currentPage: currentPage,
-      rating: rating ?? this.rating,
+      rating: rating,
       description: description,
       isFavorite: isFavorite ?? this.isFavorite,
       isArchivePick: isArchivePick,
@@ -134,14 +139,15 @@ class BookModel {
     );
   }
 
-  factory BookModel.fromLibraryJson(JsonMap json, {bool? isFavorite}) {
+  factory BookModel.fromLibraryJson(
+    Map<String, dynamic> json, {
+    bool? isFavorite,
+  }) {
     final title = '${json['title'] ?? 'Tanpa Judul'}';
     final colors = _resolveCoverGradient(title);
     int toInt(dynamic v) => int.tryParse('$v') ?? 0;
-    final rawCoverUrl = json['cover_url']?.toString().trim();
 
     return BookModel(
-      idBuku: json['id_buku'] != null ? int.tryParse('${json['id_buku']}') : null,
       libraryId: toInt(json['id']),
       status: json['status']?.toString(),
       title: title,
@@ -150,9 +156,7 @@ class BookModel {
       coverTopColor: colors.$1,
       coverBottomColor: colors.$2,
       coverAsset: _resolveLocalCoverAsset(title),
-      coverUrl: (rawCoverUrl != null && rawCoverUrl.isNotEmpty)
-          ? rawCoverUrl
-          : null,
+      coverUrl: json['cover_url']?.toString(),
       progress: double.tryParse('${json['progress']}') ?? 0,
       totalPages: toInt(json['total_pages']),
       currentPage: toInt(json['current_page']),
@@ -160,8 +164,8 @@ class BookModel {
       description: '${json['description'] ?? ''}',
       year: int.tryParse('${json['year']}'),
       format: json['format']?.toString(),
-      isFavorite:
-          isFavorite ?? json['is_favorite'] == true || json['is_favorite'] == 1,
+      isFavorite: isFavorite ??
+          (json['is_favorite'] == true || json['is_favorite'] == 1),
     );
   }
 }
@@ -170,8 +174,21 @@ class BookModel {
 class BookQuote {
   final String label; // contoh: 'ENDING'
   final String text;
+  final bool isFavorite;
 
-  const BookQuote({required this.label, required this.text});
+  const BookQuote({
+    required this.label,
+    required this.text,
+    this.isFavorite = false,
+  });
+
+  BookQuote copyWith({String? label, String? text, bool? isFavorite}) {
+    return BookQuote(
+      label: label ?? this.label,
+      text: text ?? this.text,
+      isFavorite: isFavorite ?? this.isFavorite,
+    );
+  }
 }
 
 // ─────────────────────── Library Screen ───────────────────────
@@ -187,6 +204,7 @@ class LibraryScreen extends StatefulWidget {
 
 class LibraryScreenState extends State<LibraryScreen> {
   Future<void> refresh() => _loadLibrary();
+
   int _tabIndex = 0;
   int _sortIndex = 0;
   List<BookModel> _books = [];
@@ -219,80 +237,28 @@ class LibraryScreenState extends State<LibraryScreen> {
     setState(() => _isLoading = true);
     final res = await BookService.getLibrary();
     if (!mounted) return;
-    List<BookModel>? loaded;
     setState(() {
       _isLoading = false;
       if (res['success'] == true) {
-        loaded = (res['data'] as List)
-            .map((e) => BookModel.fromLibraryJson(JsonMap.from(e as Map)))
+        _books = (res['data'] as List)
+            .map((e) =>
+                BookModel.fromLibraryJson(Map<String, dynamic>.from(e as Map)))
             .toList();
-        _books = loaded!;
       }
     });
-    if (res['success'] != true) {
-      _showMessage('${res['message']}');
-    } else if (loaded != null) {
-      _enrichLibraryWithOpenLibrary(loaded!);
-    }
-  }
-
-  Future<void> _enrichLibraryWithOpenLibrary(List<BookModel> books) async {
-    bool changed = false;
-    final updated = List<BookModel>.of(books);
-
-    await Future.wait(
-      books.asMap().entries.map((entry) async {
-        final idx = entry.key;
-        final book = entry.value;
-        final needsRating = book.rating <= 0;
-        final needsPages = book.totalPages <= 0;
-        if (!needsRating && !needsPages) return;
-
-        final meta = await BookService.fetchOpenLibraryMetadata(
-          title: book.title,
-          author: book.author,
-        );
-        if (meta == null) return;
-
-        final newRating = (needsRating && meta.rating != null && meta.rating! > 0)
-            ? meta.rating!
-            : book.rating;
-        final newPages =
-            (needsPages && meta.totalPages != null && meta.totalPages! > 0)
-                ? meta.totalPages!
-                : book.totalPages;
-
-        if (newRating != book.rating || newPages != book.totalPages) {
-          final newProgress = newPages > 0
-              ? (book.currentPage / newPages).clamp(0.0, 1.0).toDouble()
-              : book.progress;
-          updated[idx] = book.copyWith(
-            rating: newRating,
-            totalPages: newPages,
-            progress: newProgress,
-          );
-          changed = true;
-
-          if (book.libraryId != null) {
-            await BookService.updateLibraryReadingState(
-              id: book.libraryId!,
-              rating: newRating != book.rating ? newRating : null,
-              totalPages: newPages != book.totalPages ? newPages : null,
-            );
-          }
-        }
-      }),
-    );
-
-    if (!changed || !mounted || !identical(_books, books)) return;
-    setState(() => _books = updated);
+    if (res['success'] != true) _showMessage('${res['message']}');
   }
 
   Future<void> _setFavorite(BookModel book, bool value) async {
     if (book.libraryId == null) return;
     final ok = await BookService.setLibraryFavorite(book.libraryId!, value);
     if (!mounted) return;
-    if (!ok) _showMessage('Gagal memperbarui favorit.');
+    if (!ok) {
+      _showMessage(AppStrings.t(
+        'Gagal memperbarui favorit.',
+        'Failed to update favorite.',
+      ));
+    }
     await _loadLibrary();
   }
 
@@ -352,21 +318,21 @@ class LibraryScreenState extends State<LibraryScreen> {
   }
 
   int _tabOf(BookModel b) => switch (b.status) {
-    'Sedang Dibaca' => 0,
-    'Sudah Selesai' => 1,
-    _ => 2,
-  };
+        'Sedang Dibaca' => 0,
+        'Sudah Selesai' => 1,
+        _ => 2,
+      };
 
   List<BookModel> get _gridBooks {
-    final list = _books
-        .where((b) => _tabOf(b) == _tabIndex && _matches(b))
-        .toList();
+    final list =
+        _books.where((b) => _tabOf(b) == _tabIndex && _matches(b)).toList();
     if (_sortIndex == 1) list.sort((a, b) => b.rating.compareTo(a.rating));
     return list;
   }
 
   @override
   Widget build(BuildContext context) {
+    AppSettings.of(context);
     final gridBooks = _gridBooks;
 
     return Scaffold(
@@ -394,8 +360,15 @@ class LibraryScreenState extends State<LibraryScreen> {
                     child: Center(
                       child: Text(
                         _isFiltering
-                            ? 'Buku tidak ditemukan.'
-                            : 'Belum ada buku di tab ini.',
+                            ? AppStrings.t(
+                                'Buku tidak ditemukan.',
+                                'No books found.',
+                              )
+                            : AppStrings.t(
+                                'Belum ada buku di tab ini.',
+                                'No books in this tab yet.',
+                              ),
+                        style: TextStyle(color: _kMuted),
                       ),
                     ),
                   ),
@@ -432,14 +405,15 @@ class LibraryScreenState extends State<LibraryScreen> {
       padding: const EdgeInsets.fromLTRB(20, 52, 20, 16),
       child: Row(
         children: [
-          const Expanded(
+          Expanded(
             child: Text(
-              'My Library',
+              AppStrings.t('Pustakaku', 'My Library'),
               style: TextStyle(
                 fontFamily: _kSerif,
                 fontSize: 32,
                 fontWeight: FontWeight.w500,
                 color: _kInk,
+                height: 1.1,
               ),
             ),
           ),
@@ -477,8 +451,12 @@ class LibraryScreenState extends State<LibraryScreen> {
           TextField(
             controller: _searchCtrl,
             onChanged: (v) => setState(() => _query = v),
+            style: TextStyle(color: _kInk),
             decoration: InputDecoration(
-              hintText: 'Cari judul, penulis, atau genre',
+              hintText: AppStrings.t(
+                'Cari judul, penulis, atau genre',
+                'Search title, author, or genre',
+              ),
               prefixIcon: const Icon(Icons.search_rounded),
               isDense: true,
               border: OutlineInputBorder(
@@ -490,14 +468,14 @@ class LibraryScreenState extends State<LibraryScreen> {
           Row(
             children: [
               _buildDropdown(
-                'Genre',
+                AppStrings.t('Genre', 'Genre'),
                 _genre,
                 _genreOptions,
                 (v) => setState(() => _genre = v),
               ),
               const SizedBox(width: 10),
               _buildDropdown(
-                'Tahun',
+                AppStrings.t('Tahun', 'Year'),
                 _year,
                 _yearOptions,
                 (v) => setState(() => _year = v),
@@ -509,7 +487,7 @@ class LibraryScreenState extends State<LibraryScreen> {
               alignment: Alignment.centerRight,
               child: TextButton(
                 onPressed: _resetFilter,
-                child: const Text('Reset'),
+                child: Text(AppStrings.t('Reset', 'Reset')),
               ),
             ),
         ],
@@ -549,8 +527,13 @@ class LibraryScreenState extends State<LibraryScreen> {
     );
   }
 
+  // ── Tab segmented: Currently Reading / Read / Want to Read ──
   Widget _buildTabs() {
-    const labels = ['Currently Reading', 'Read', 'Want to Read'];
+    final labels = [
+      AppStrings.t('Sedang Dibaca', 'Currently Reading'),
+      AppStrings.t('Selesai', 'Read'),
+      AppStrings.t('Ingin Dibaca', 'Want to Read'),
+    ];
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
       child: Container(
@@ -583,21 +566,33 @@ class LibraryScreenState extends State<LibraryScreen> {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(24, 26, 20, 14),
-          child: Text(
-            'Favorite Books (${favorites.length})',
-            style: const TextStyle(
-              fontFamily: _kSerif,
-              fontSize: 20,
-              fontWeight: FontWeight.w500,
-              color: _kInk,
-            ),
+          child: Row(
+            children: [
+              Icon(Icons.auto_awesome_outlined, size: 18, color: _kInk),
+              const SizedBox(width: 8),
+              Text(
+                AppStrings.t(
+                  'Buku Favorit (${favorites.length})',
+                  'Favorite Books (${favorites.length})',
+                ),
+                style: TextStyle(
+                  fontFamily: _kSerif,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w500,
+                  color: _kInk,
+                ),
+              ),
+            ],
           ),
         ),
         if (favorites.isEmpty)
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 24),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
             child: Text(
-              'Belum ada buku favorit. Ketuk ikon bintang pada buku.',
+              AppStrings.t(
+                'Belum ada buku favorit. Ketuk ikon bintang pada buku.',
+                'No favorite books yet. Tap the star icon on a book.',
+              ),
               style: TextStyle(fontSize: 12.5, color: _kMuted),
             ),
           )
@@ -629,14 +624,14 @@ class LibraryScreenState extends State<LibraryScreen> {
       child: Row(
         children: [
           _SortChip(
-            label: 'Recently Added',
+            label: AppStrings.t('Baru Ditambahkan', 'Recently Added'),
             icon: Icons.history_rounded,
             isSelected: _sortIndex == 0,
             onTap: () => setState(() => _sortIndex = 0),
           ),
           const SizedBox(width: 8),
           _SortChip(
-            label: 'Highest Rated',
+            label: AppStrings.t('Rating Tertinggi', 'Highest Rated'),
             icon: Icons.auto_awesome_outlined,
             isSelected: _sortIndex == 1,
             onTap: () => setState(() => _sortIndex = 1),
@@ -663,6 +658,7 @@ class _SegmentTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppSettings.of(context);
     return GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
@@ -670,9 +666,9 @@ class _SegmentTab extends StatelessWidget {
         duration: const Duration(milliseconds: 180),
         padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 4),
         decoration: BoxDecoration(
-          color: isSelected ? Colors.white : Colors.transparent,
+          color: isSelected ? _kCard : Colors.transparent,
           borderRadius: BorderRadius.circular(10),
-          boxShadow: isSelected
+          boxShadow: isSelected && !_p.isDark
               ? [
                   BoxShadow(
                     color: Colors.black.withAlpha(12),
@@ -699,7 +695,7 @@ class _SegmentTab extends StatelessWidget {
               const SizedBox(width: 8),
               Text(
                 '$count',
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: _kSans,
                   fontSize: 12,
                   fontWeight: FontWeight.w500,
@@ -730,6 +726,7 @@ class _SortChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppSettings.of(context);
     return GestureDetector(
       onTap: onTap,
       child: AnimatedContainer(
@@ -738,7 +735,10 @@ class _SortChip extends StatelessWidget {
         decoration: BoxDecoration(
           color: isSelected ? _kCard : _kTrack,
           borderRadius: BorderRadius.circular(20),
-          boxShadow: isSelected
+          border: _p.isDark && isSelected
+              ? Border.all(color: _p.border, width: 0.8)
+              : null,
+          boxShadow: isSelected && !_p.isDark
               ? [
                   BoxShadow(
                     color: Colors.black.withAlpha(14),
@@ -755,7 +755,7 @@ class _SortChip extends StatelessWidget {
             const SizedBox(width: 6),
             Text(
               label,
-              style: const TextStyle(
+              style: TextStyle(
                 fontFamily: _kSans,
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
@@ -769,7 +769,7 @@ class _SortChip extends StatelessWidget {
   }
 }
 
-// ─────────────────────── Cover buku (Aset Lokal / Network Valid / Tipografi) ───────────────────────
+// ─────────────────────── Cover buku ───────────────────────
 class BookCoverWidget extends StatelessWidget {
   final BookModel book;
   final double radius;
@@ -784,18 +784,20 @@ class BookCoverWidget extends StatelessWidget {
     this.compact = false,
   });
 
+  BoxDecoration get _gradientDecoration => BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [book.coverTopColor, book.coverBottomColor],
+        ),
+      );
+
   // Cover cadangan: kotak berwarna berisi judul (dan genre + penulis)
   Widget _buildFallback() {
     // Mode ringkas (dipakai di halaman detail): hanya judul di tengah
     if (compact) {
       return DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [book.coverTopColor, book.coverBottomColor],
-          ),
-        ),
+        decoration: _gradientDecoration,
         child: Center(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -819,13 +821,7 @@ class BookCoverWidget extends StatelessWidget {
 
     // Mode biasa (dipakai di Library): genre, judul, dan penulis
     return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [book.coverTopColor, book.coverBottomColor],
-        ),
-      ),
+      decoration: _gradientDecoration,
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Column(
@@ -888,9 +884,8 @@ class BookCoverWidget extends StatelessWidget {
     return Image.network(
       url,
       fit: BoxFit.cover,
-      loadingBuilder: (context, child, progress) {
-        return progress == null ? child : _buildFallback();
-      },
+      loadingBuilder: (context, child, progress) =>
+          progress == null ? child : _buildFallback(),
       errorBuilder: (_, _, _) => _buildFallback(),
     );
   }
@@ -929,6 +924,7 @@ class _FavoriteCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppSettings.of(context);
     return GestureDetector(
       onTap: onTap,
       child: Column(
@@ -961,9 +957,9 @@ class _FavoriteCard extends StatelessWidget {
                             ],
                           ),
                         ),
-                        child: const Text(
-                          'ARCHIVE PICK',
-                          style: TextStyle(
+                        child: Text(
+                          AppStrings.t('PILIHAN ARSIP', 'ARCHIVE PICK'),
+                          style: const TextStyle(
                             fontFamily: _kSans,
                             color: Colors.white,
                             fontSize: 10,
@@ -982,7 +978,7 @@ class _FavoriteCard extends StatelessWidget {
                     child: Container(
                       width: 28,
                       height: 28,
-                      decoration: const BoxDecoration(
+                      decoration: BoxDecoration(
                         color: _kInk,
                         shape: BoxShape.circle,
                       ),
@@ -1002,7 +998,7 @@ class _FavoriteCard extends StatelessWidget {
             book.title,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: _kSerif,
               fontSize: 18,
               fontWeight: FontWeight.w500,
@@ -1014,34 +1010,27 @@ class _FavoriteCard extends StatelessWidget {
             book.author,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontFamily: _kSans,
-              fontSize: 12,
-              color: _kMuted,
-            ),
+            style: TextStyle(fontFamily: _kSans, fontSize: 12, color: _kMuted),
           ),
           const SizedBox(height: 6),
           Row(
             children: [
               Text(
                 book.rating.toStringAsFixed(1),
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: _kSans,
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
                   color: _kInk,
                 ),
               ),
-              const Text(
-                '  ·  ',
-                style: TextStyle(fontSize: 12, color: _kMuted),
-              ),
+              Text('  ·  ', style: TextStyle(fontSize: 12, color: _kMuted)),
               Expanded(
                 child: Text(
-                  book.genre,
+                  AppStrings.translateGenre(book.genre),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontFamily: _kSans,
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
@@ -1071,6 +1060,7 @@ class _BookGridCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppSettings.of(context);
     final hasProgress = book.progress > 0;
     final progressPct = (book.progress * 100).round();
 
@@ -1096,7 +1086,7 @@ class _BookGridCard extends StatelessWidget {
                   Positioned.fill(
                     child: BookCoverWidget(book: book, titleSize: 17),
                   ),
-                  // Tombol bintang favorit di pojok kanan atas kartu buku Library
+                  // Tombol bintang favorit di pojok kanan atas
                   Positioned(
                     top: 10,
                     right: 10,
@@ -1136,8 +1126,8 @@ class _BookGridCard extends StatelessWidget {
                           value: book.progress.clamp(0.0, 1.0),
                           minHeight: 4,
                           backgroundColor: Colors.black.withAlpha(40),
-                          valueColor: const AlwaysStoppedAnimation<Color>(
-                            _kInk,
+                          valueColor: AlwaysStoppedAnimation<Color>(
+                            _p.surfaceStrong,
                           ),
                         ),
                       ),
@@ -1152,14 +1142,14 @@ class _BookGridCard extends StatelessWidget {
                           vertical: 4,
                         ),
                         decoration: BoxDecoration(
-                          color: _kInk,
+                          color: _p.surfaceStrong,
                           borderRadius: BorderRadius.circular(6),
                         ),
                         child: Text(
                           '$progressPct%',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontFamily: _kSans,
-                            color: Colors.white,
+                            color: _p.onPrimary,
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
                           ),
@@ -1176,7 +1166,7 @@ class _BookGridCard extends StatelessWidget {
             book.title,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: _kSerif,
               fontSize: 18,
               fontWeight: FontWeight.w500,
@@ -1188,18 +1178,14 @@ class _BookGridCard extends StatelessWidget {
             book.author,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontFamily: _kSans,
-              fontSize: 12,
-              color: _kMuted,
-            ),
+            style: TextStyle(fontFamily: _kSans, fontSize: 12, color: _kMuted),
           ),
           const SizedBox(height: 6),
           Row(
             children: [
               Text(
                 book.rating.toStringAsFixed(1),
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: _kSans,
                   fontSize: 12,
                   fontWeight: FontWeight.w500,
@@ -1207,11 +1193,7 @@ class _BookGridCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 4),
-              Icon(
-                book.rating > 0 ? Icons.star_rounded : Icons.star_border_rounded,
-                size: 14,
-                color: book.rating > 0 ? Colors.amber : _kInk,
-              ),
+              Icon(Icons.star_border_rounded, size: 14, color: _kInk),
             ],
           ),
         ],
@@ -1227,22 +1209,29 @@ class _BottomNav extends StatelessWidget {
 
   const _BottomNav({required this.currentIndex, this.onTap});
 
-  static const _items = [
-    (Icons.home_outlined, Icons.home_rounded, 'Home'),
-    (Icons.local_library_outlined, Icons.local_library_rounded, 'Library'),
-    (Icons.explore_outlined, Icons.explore_rounded, 'Feed'),
-    (Icons.bar_chart_rounded, Icons.bar_chart_rounded, 'Stats'),
-    (Icons.account_circle_outlined, Icons.account_circle_rounded, 'Account'),
-  ];
-
   @override
   Widget build(BuildContext context) {
+    AppSettings.of(context);
+    final items = [
+      (Icons.home_outlined, Icons.home_rounded, AppStrings.navHome),
+      (
+        Icons.local_library_outlined,
+        Icons.local_library_rounded,
+        AppStrings.navLibrary
+      ),
+      (Icons.explore_outlined, Icons.explore_rounded, AppStrings.navFeed),
+      (Icons.bar_chart_rounded, Icons.bar_chart_rounded, AppStrings.navStats),
+      (
+        Icons.account_circle_outlined,
+        Icons.account_circle_rounded,
+        AppStrings.navAccount
+      ),
+    ];
+
     return Container(
       decoration: BoxDecoration(
         color: _kBg,
-        border: Border(
-          top: BorderSide(color: Colors.black.withAlpha(10), width: 1),
-        ),
+        border: Border(top: BorderSide(color: _p.divider, width: 1)),
       ),
       child: SafeArea(
         top: false,
@@ -1250,7 +1239,7 @@ class _BottomNav extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
           child: Row(
             children: [
-              for (int i = 0; i < _items.length; i++)
+              for (int i = 0; i < items.length; i++)
                 Expanded(
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
@@ -1259,13 +1248,13 @@ class _BottomNav extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(
-                          i == currentIndex ? _items[i].$2 : _items[i].$1,
+                          i == currentIndex ? items[i].$2 : items[i].$1,
                           size: 24,
                           color: i == currentIndex ? _kInk : _kMuted,
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          _items[i].$3,
+                          items[i].$3,
                           style: TextStyle(
                             fontFamily: _kSans,
                             fontSize: 11,

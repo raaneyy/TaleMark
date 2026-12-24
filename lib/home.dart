@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 
 import 'scan_book_page.dart';
 import 'timer_screen.dart';
@@ -6,10 +6,8 @@ import 'tambah_buku_screen.dart';
 import 'library_screen.dart';
 import 'feed.dart';
 import 'widgets/statistik.dart';
-import 'widgets/talemark_header.dart';
 import 'account_screen.dart';
-import 'widgets/recommendation_section.dart';
-import 'services/book_service.dart';
+import 'kutipan_favorit_screen.dart';
 
 void main() => runApp(const TaleMarkApp());
 
@@ -20,7 +18,7 @@ const kCard = Colors.white;
 const kInk = Color(0xFF111111);
 const kMuted = Color(0xFF6B6B70);
 const kChip = Color(0xFFEDEDF0);
-const kSerif = 'Newsreader';
+const kSerif = 'Georgia'; // ganti dengan font serif pilihan (mis. google_fonts)
 
 class TaleMarkApp extends StatelessWidget {
   const TaleMarkApp({super.key});
@@ -56,66 +54,23 @@ class TaleMarkApp extends StatelessWidget {
 // ───────────────────────── Data Models ─────────────────────────
 
 class Book {
-  final int? idBuku;
   final String title, author, genre;
-  final String? country;
-  final String? year;
-  final String? synopsis;
-  final String? isbn;
   final double rating;
   final int? pages;
   final int? match;
   final String? note;
   final String? friends;
-  final String? coverAsset;
-  final String? coverUrl;
 
   const Book({
-    this.idBuku,
     required this.title,
     required this.author,
     this.genre = '',
-    this.country,
-    this.year,
-    this.synopsis,
-    this.isbn,
     required this.rating,
     this.pages,
     this.match,
     this.note,
     this.friends,
-    this.coverAsset,
-    this.coverUrl,
   });
-
-  factory Book.fromJson(Map<String, dynamic> json) {
-    final rawRating = json['rating'] ?? json['average_rating'];
-    final parsedRating = rawRating is num
-        ? rawRating.toDouble()
-        : double.tryParse(rawRating?.toString() ?? '0') ?? 0.0;
-
-    final rawPage = json['page'];
-    final parsedPage = rawPage is int
-        ? rawPage
-        : int.tryParse(rawPage?.toString() ?? '0') ?? 0;
-
-    return Book(
-      idBuku: json['id_buku'] is int
-          ? json['id_buku'] as int
-          : int.tryParse(json['id_buku']?.toString() ?? ''),
-      title: (json['book_name'] ?? 'Tanpa Judul').toString(),
-      author: (json['author'] ?? 'Penulis Tidak Diketahui').toString(),
-      genre: (json['genre'] ?? '-').toString(),
-      country: json['country']?.toString(),
-      year: json['tahun']?.toString(),
-      synopsis: json['synopsis']?.toString(),
-      isbn: json['isbn']?.toString(),
-      rating: parsedRating,
-      pages: parsedPage,
-      coverUrl: json['cover_url']?.toString(),
-      note: '${json['country'] ?? '-'} · ${json['tahun'] ?? '-'}',
-    );
-  }
 }
 
 const kaftaPicks = [
@@ -125,53 +80,47 @@ const kaftaPicks = [
     rating: 4.3,
     pages: 228,
     match: 98,
-    coverAsset: 'assets/images/hujan.jpeg',
   ),
   Book(
-    title: 'Hujan',
-    author: 'Tere Liye',
+    title: 'The Stranger',
+    author: 'Albert Camus',
     rating: 4.5,
     pages: 123,
     match: 94,
-    coverAsset: 'assets/images/hujan.jpeg',
   ),
   Book(
-    title: 'Hujan',
-    author: 'Tere Liye',
+    title: 'Blindness',
+    author: 'José Saramago',
     rating: 4.2,
     pages: 352,
     match: 91,
-    coverAsset: 'assets/images/hujan.jpeg',
   ),
 ];
 
 const trending = [
   Book(
-    title: "Bumi Manusia",
-    author: 'Pramoedya Ananta Toer',
-    genre: 'HISTORICAL FICTION',
+    title: "If on a winter's night a traveler",
+    author: 'Italo Calvino',
+    genre: 'METANARRATIVE',
     rating: 4.6,
-    pages: 505,
-    friends: 'Trending this week',
-    coverAsset: 'assets/images/bumi_manusia.jpg',
+    pages: 260,
+    friends: '14 friends read this',
   ),
   Book(
-    title: 'A brief history of time',
-    author: 'Stephen Hawking',
-    genre: 'SCIENCE',
+    title: 'Ficciones',
+    author: 'Jorge Luis Borges',
+    genre: 'SHORT STORIES',
     rating: 4.7,
-    pages: 256,
-    note: 'Trending this week',
-    coverAsset: 'assets/images/brief_history_of_time.jpg',
+    pages: 174,
+    note: 'Philosophical canon',
   ),
   Book(
-    title: 'Sapiens: A Brief History of Humankind',
-    author: 'Yuval Noah Harari',
-    genre: 'HISTORY',
+    title: 'The Myth of Sisyphus',
+    author: 'Albert Camus',
+    genre: 'ESSAY · EXISTENTIALISM',
     rating: 4.5,
-    pages: 498,
+    pages: 212,
     note: 'Trending this week',
-    coverAsset: 'assets/images/sapiens.jpg',
   ),
 ];
 
@@ -185,426 +134,12 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  final GlobalKey<LibraryScreenState> _libraryKey =
-      GlobalKey<LibraryScreenState>();
   int _tab = 0;
-
-  // ── state F009: Filter Buku (Genre, Negara, Tahun) & Pencarian ──
-  List<String> _genres = ['All', 'Fiksi', 'Filsafat', 'Fantasi'];
-  List<String> _countries = ['All'];
-  List<String> _years = ['All'];
-
-  String _selectedGenre = 'All';
-  String _selectedCountry = 'All';
-  String _selectedYear = 'All';
-  String _searchQuery = '';
-  final TextEditingController _searchController = TextEditingController();
-
-  List<Book> _apiBooks = [];
-  List<Book> _trendingBooks = [];
-  int _bookTotal = 0;
-  bool _isLoadingBooks = true;
-  String? _errorMessage;
+  int _chip = 0;
+  final _chips = const ['All', 'Fiction', 'Philosophy', 'Sci-Fi'];
 
   // ── state pop up tombol + ──
   bool _menuOpen = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadFilterOptions();
-    _fetchBooks();
-    _fetchTrendingBooks();
-  }
-
-  Future<void> _fetchTrendingBooks() async {
-    final res = await BookService.getTrendingBooks();
-    if (!mounted) return;
-    if (res['success'] == true) {
-      final rawList = (res['data'] as List<dynamic>?) ?? [];
-      final books = rawList
-          .map((e) => Book.fromJson(Map<String, dynamic>.from(e as Map)))
-          .toList();
-      setState(() => _trendingBooks = books);
-      _enrichBooksWithOpenLibrary(books, isTrending: true);
-    }
-  }
-
-  Future<void> _enrichBooksWithOpenLibrary(
-    List<Book> books, {
-    required bool isTrending,
-  }) async {
-    final targets = books.take(20).toList();
-    bool changed = false;
-    final updated = List<Book>.of(books);
-
-    await Future.wait(
-      targets.asMap().entries.map((entry) async {
-        final idx = entry.key;
-        final book = entry.value;
-        final needsRating = book.rating <= 0;
-        final needsPages = book.pages == null || book.pages! <= 0;
-        if (!needsRating && !needsPages) return;
-
-        final meta = await BookService.fetchOpenLibraryMetadata(
-          title: book.title,
-          author: book.author,
-          isbn: book.isbn,
-        );
-        if (meta == null) return;
-
-        final newRating = (needsRating && meta.rating != null && meta.rating! > 0)
-            ? meta.rating!
-            : book.rating;
-        final newPages =
-            (needsPages && meta.totalPages != null && meta.totalPages! > 0)
-                ? meta.totalPages
-                : book.pages;
-
-        if (newRating != book.rating || newPages != book.pages) {
-          updated[idx] = Book(
-            idBuku: book.idBuku,
-            title: book.title,
-            author: book.author,
-            genre: book.genre,
-            country: book.country,
-            year: book.year,
-            synopsis: book.synopsis,
-            isbn: book.isbn,
-            rating: newRating,
-            pages: newPages,
-            match: book.match,
-            note: book.note,
-            friends: book.friends,
-            coverAsset: book.coverAsset,
-            coverUrl: book.coverUrl,
-          );
-          changed = true;
-        }
-      }),
-    );
-
-    if (!changed || !mounted) return;
-    if (isTrending && !identical(_trendingBooks, books)) return;
-    if (!isTrending && !identical(_apiBooks, books)) return;
-    setState(() {
-      if (isTrending) {
-        _trendingBooks = updated;
-      } else {
-        _apiBooks = updated;
-      }
-    });
-  }
-
-  @override
-  void dispose() {
-    _searchController.dispose();
-    super.dispose();
-  }
-
-  bool get _hasActiveFilter =>
-      _selectedGenre != 'All' ||
-      _selectedCountry != 'All' ||
-      _selectedYear != 'All' ||
-      _searchQuery.trim().isNotEmpty;
-
-  int get _activeAdvancedFilterCount {
-    int count = 0;
-    if (_selectedGenre != 'All') count++;
-    if (_selectedCountry != 'All') count++;
-    if (_selectedYear != 'All') count++;
-    return count;
-  }
-
-  Future<void> _loadFilterOptions() async {
-    final res = await BookService.getFilterOptions();
-    if (!mounted) return;
-    if (res['success'] == true) {
-      final fetchedGenres = List<String>.from(res['genres'] ?? []);
-      final fetchedCountries = List<String>.from(res['countries'] ?? []);
-      final fetchedYears = List<String>.from(res['years'] ?? []);
-
-      setState(() {
-        if (fetchedGenres.isNotEmpty) {
-          _genres = ['All', ...fetchedGenres];
-        }
-        if (fetchedCountries.isNotEmpty) {
-          _countries = ['All', ...fetchedCountries];
-        }
-        if (fetchedYears.isNotEmpty) {
-          _years = ['All', ...fetchedYears];
-        }
-      });
-    }
-  }
-
-  Future<void> _fetchBooks({String? search}) async {
-    final query = search ?? _searchQuery;
-    setState(() {
-      _isLoadingBooks = true;
-      _errorMessage = null;
-    });
-
-    final hasAdvancedFilter =
-        _selectedGenre != 'All' ||
-        _selectedCountry != 'All' ||
-        _selectedYear != 'All';
-    final res = query.trim().isNotEmpty && !hasAdvancedFilter
-        ? await BookService.searchBooks(query)
-        : await BookService.getBooks(
-            genre: _selectedGenre,
-            country: _selectedCountry,
-            year: _selectedYear,
-            search: query,
-          );
-
-    if (!mounted) return;
-
-    if (res['success'] == true) {
-      final rawList = List<Map<String, dynamic>>.from(
-        res['data'] ?? [],
-      );
-      final total =
-          int.tryParse(res['total']?.toString() ?? '') ?? rawList.length;
-      final books = rawList.map((e) => Book.fromJson(e)).toList();
-      setState(() {
-        _apiBooks = books;
-        _bookTotal = total;
-        _isLoadingBooks = false;
-      });
-      _enrichBooksWithOpenLibrary(books, isTrending: false);
-    } else {
-      setState(() {
-        _errorMessage = res['message']?.toString() ?? 'Gagal memuat buku.';
-        _isLoadingBooks = false;
-      });
-    }
-  }
-
-  void _resetFilters() {
-    _searchController.clear();
-    setState(() {
-      _selectedGenre = 'All';
-      _selectedCountry = 'All';
-      _selectedYear = 'All';
-      _searchQuery = '';
-    });
-    _fetchBooks();
-  }
-
-  void _showAdvancedFilterSheet() {
-    String tempGenre = _selectedGenre;
-    String tempCountry = _selectedCountry;
-    String tempYear = _selectedYear;
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: kCard,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (ctx, setModalState) {
-            return Padding(
-              padding: EdgeInsets.fromLTRB(
-                20,
-                16,
-                20,
-                MediaQuery.of(ctx).viewInsets.bottom + 24,
-              ),
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Center(
-                      child: Container(
-                        width: 40,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: kChip,
-                          borderRadius: BorderRadius.circular(2),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text(
-                          'Filter Katalog Buku',
-                          style: TextStyle(
-                            fontFamily: kSerif,
-                            fontSize: 20,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        TextButton(
-                          onPressed: () {
-                            setModalState(() {
-                              tempGenre = 'All';
-                              tempCountry = 'All';
-                              tempYear = 'All';
-                            });
-                          },
-                          child: const Text(
-                            'Reset',
-                            style: TextStyle(
-                              color: kMuted,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-
-                    // 1. Filter Genre
-                    const Text(
-                      'GENRE',
-                      style: TextStyle(
-                        color: kMuted,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.8,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: _genres.map((g) {
-                        final active = tempGenre == g;
-                        return ChoiceChip(
-                          label: Text(g),
-                          selected: active,
-                          showCheckmark: false,
-                          selectedColor: kInk,
-                          backgroundColor: kChip,
-                          side: BorderSide.none,
-                          shape: const StadiumBorder(),
-                          labelStyle: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: active ? Colors.white : kInk,
-                          ),
-                          onSelected: (_) => setModalState(() => tempGenre = g),
-                        );
-                      }).toList(),
-                    ),
-                    const SizedBox(height: 18),
-
-                    // 2. Filter Negara
-                    const Text(
-                      'NEGARA ASAL',
-                      style: TextStyle(
-                        color: kMuted,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.8,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: _countries.map((c) {
-                        final active = tempCountry == c;
-                        return ChoiceChip(
-                          label: Text(c),
-                          selected: active,
-                          showCheckmark: false,
-                          selectedColor: kInk,
-                          backgroundColor: kChip,
-                          side: BorderSide.none,
-                          shape: const StadiumBorder(),
-                          labelStyle: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: active ? Colors.white : kInk,
-                          ),
-                          onSelected: (_) =>
-                              setModalState(() => tempCountry = c),
-                        );
-                      }).toList(),
-                    ),
-                    const SizedBox(height: 18),
-
-                    // 3. Filter Tahun Terbit
-                    const Text(
-                      'TAHUN TERBIT',
-                      style: TextStyle(
-                        color: kMuted,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.8,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: _years.map((y) {
-                        final active = tempYear == y;
-                        return ChoiceChip(
-                          label: Text(y),
-                          selected: active,
-                          showCheckmark: false,
-                          selectedColor: kInk,
-                          backgroundColor: kChip,
-                          side: BorderSide.none,
-                          shape: const StadiumBorder(),
-                          labelStyle: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: active ? Colors.white : kInk,
-                          ),
-                          onSelected: (_) => setModalState(() => tempYear = y),
-                        );
-                      }).toList(),
-                    ),
-                    const SizedBox(height: 24),
-
-                    // Tombol Terapkan Filter
-                    SizedBox(
-                      width: double.infinity,
-                      height: 46,
-                      child: FilledButton(
-                        onPressed: () {
-                          Navigator.pop(ctx);
-                          setState(() {
-                            _selectedGenre = tempGenre;
-                            _selectedCountry = tempCountry;
-                            _selectedYear = tempYear;
-                          });
-                          _fetchBooks();
-                        },
-                        style: FilledButton.styleFrom(
-                          backgroundColor: kInk,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                        child: const Text(
-                          'Terapkan Filter',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        );
-      },
-    );
-  }
 
   void _toggleMenu() => setState(() => _menuOpen = !_menuOpen);
   void _closeMenu() => setState(() => _menuOpen = false);
@@ -625,75 +160,12 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  Future<void> _onAddBook() async {
+  void _onAddBook() {
     _closeMenu();
-    final added = await Navigator.push<bool>(
+    Navigator.push(
       context,
       MaterialPageRoute(builder: (_) => const TambahBukuScreen()),
     );
-    if (added == true) {
-      _libraryKey.currentState?.refresh();
-    }
-  }
-
-  Future<void> _addBookToLibrary(Book book) async {
-    final genres = book.genre
-        .split(RegExp(r'[,·]'))
-        .map((g) => g.trim())
-        .where((g) => g.isNotEmpty)
-        .toList();
-
-    int? totalPages = book.pages;
-    double rating = book.rating;
-    if (totalPages == null || totalPages <= 0 || rating <= 0) {
-      final meta = await BookService.fetchOpenLibraryMetadata(
-        title: book.title,
-        author: book.author,
-        isbn: book.isbn,
-      );
-      if ((totalPages == null || totalPages <= 0) && meta?.totalPages != null) {
-        totalPages = meta!.totalPages;
-      }
-      if (rating <= 0 && meta?.rating != null) {
-        rating = meta!.rating!;
-      }
-    }
-
-    final res = await BookService.addBookToLibrary(
-      title: book.title,
-      author: book.author,
-      isbn: book.isbn,
-      publicationYear: int.tryParse(book.year ?? ''),
-      totalPages: totalPages,
-      genres: genres,
-      status: 'Akan Dibaca (TBR)',
-      rating: rating,
-      description: book.synopsis,
-      coverUrl: book.coverUrl,
-    );
-
-    if (!mounted) return;
-    if (res['success'] == true) {
-      _libraryKey.currentState?.refresh();
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text('"${book.title}" ditambahkan ke Library'),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-    } else {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text('${res['message'] ?? 'Gagal menambahkan buku.'}'),
-            backgroundColor: Colors.red.shade800,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-    }
   }
 
   void _onSetTimer() {
@@ -704,8 +176,12 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  void _onAddQuote() {
+  void _openKutipan() {
     _closeMenu();
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const KutipanFavoritScreen()),
+    );
   }
 
   Widget _menuItem(IconData icon, String label, VoidCallback onTap) {
@@ -754,8 +230,10 @@ class _HomeScreenState extends State<HomeScreen> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  _menuItem(Icons.qr_code_scanner, 'Scan Barcode', _openScanner),
                   _menuItem(Icons.book, 'Add Book', _onAddBook),
                   _menuItem(Icons.schedule, 'Set Timer', _onSetTimer),
+                  _menuItem(Icons.format_quote_rounded, 'Kutipan', _openKutipan),
                 ],
               ),
             ),
@@ -767,10 +245,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final displayCatalog = _trendingBooks.isNotEmpty
-        ? _trendingBooks
-        : (_apiBooks.isNotEmpty ? _apiBooks : trending);
-  
     return Scaffold(
       body: IndexedStack(
         index: _tab,
@@ -780,57 +254,43 @@ class _HomeScreenState extends State<HomeScreen> {
             children: [
               SafeArea(
                 bottom: false,
-                child: RefreshIndicator(
-                  onRefresh: () async {
-                    await _loadFilterOptions();
-                    await _fetchBooks();
-                    await _fetchTrendingBooks();
-                  },
-                  child: ListView(
-                    padding: const EdgeInsets.only(bottom: 90),
-                    children: [
-                      const TaleMarkHeader(),
-                      _SearchBar(
-                        controller: _searchController,
-                        onScan: _openScanner,
-                        onSubmitted: (_) {
-                          final query = _searchController.text.trim();
-                          setState(() => _searchQuery = query);
-                          _fetchBooks(search: query);
-                        },
+                child: ListView(
+                  padding: const EdgeInsets.only(bottom: 90),
+                  children: [
+                    const _Header(),
+                    _SearchBar(onScan: _openScanner),
+                    const SizedBox(height: 10),
+                    _buildChips(),
+                    const SizedBox(height: 14),
+                    _ScanCard(onTap: _openScanner),
+                    const SizedBox(height: 20),
+                    const _SectionTitle(
+                      eyebrow: 'SELECTED EDITION',
+                      title: 'Recommendation',
+                    ),
+                    const SizedBox(height: 10),
+                    const _FeaturedCard(),
+                    const SizedBox(height: 22),
+                    const SizedBox(height: 10),
+                    _buildAffinityList(),
+                    const SizedBox(height: 22),
+                    const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 16),
+                      child: Text(
+                        'Trending Now',
+                        style: TextStyle(
+                          fontFamily: kSerif,
+                          fontSize: 20,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
-                      const SizedBox(height: 10),
-                      _buildChips(),
-                      const SizedBox(height: 14),
-                      // Jika pengguna sedang memakai filter / pencarian, tampilkan hasil saringan di atas
-                      if (_hasActiveFilter) ...[
-                        _buildActiveFilterBanner(),
-                        const SizedBox(height: 10),
-                        _buildCatalogSection(
-                          title: 'Hasil Pencarian ($_bookTotal buku)',
-                          books: _apiBooks,
-                          isFiltered: true,
-                        ),
-                      ] else ...[
-                        _ScanCard(onTap: _openScanner),
-                        const SizedBox(height: 20),
-                        const _SectionTitle(
-                          eyebrow: 'SELECTED EDITION',
-                          title: 'Recommendation',
-                        ),
-                        const SizedBox(height: 10),
-                        const RecommendationSection(),
-                        const SizedBox(height: 22),
-                        _buildCatalogSection(
-                          title: 'Catalog & Trending',
-                          books: displayCatalog,
-                          isFiltered: false,
-                        ),
-                      ],
-                    ],
-                  ),
+                    ),
+                    const SizedBox(height: 10),
+                    for (final b in trending) _TrendingTile(book: b),
+                  ],
                 ),
               ),
+              // area transparan: tap di luar menu untuk menutup
               if (_menuOpen)
                 Positioned.fill(
                   child: GestureDetector(
@@ -839,6 +299,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: const SizedBox.expand(),
                   ),
                 ),
+              // menu pop up di atas tombol + (FAB 50 + margin 16 + jarak 8)
               Positioned(
                 right: 16,
                 bottom: 16 + 50 + 8,
@@ -846,9 +307,8 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ],
           ),
-          // Tab 1–4
           // Tab 1–4: halaman lain (bottom nav bawaannya dimatikan)
-          LibraryScreen(key: _libraryKey, showBottomNav: false),
+          const LibraryScreen(showBottomNav: false),
           const FeedPage(),
           const StatsScreen(showBottomNav: false),
           const AccountScreen(showBottomNav: false),
@@ -867,24 +327,21 @@ class _HomeScreenState extends State<HomeScreen> {
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: AnimatedRotation(
-                  turns: _menuOpen ? 0.125 : 0,
+                  turns: _menuOpen ? 0.125 : 0, // + berputar jadi ×
                   duration: const Duration(milliseconds: 160),
                   child: const Icon(Icons.add, size: 24),
                 ),
               ),
             )
-          : null,
+          : null, // tombol + hanya muncul di tab Home
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
         height: 62,
         onDestinationSelected: (i) {
           setState(() {
             _tab = i;
-            _menuOpen = false;
+            _menuOpen = false; // tutup menu + kalau masih terbuka
           });
-          if (i == 1) {
-            _libraryKey.currentState?.refresh();
-          }
         },
         backgroundColor: kBg,
         indicatorColor: kChip,
@@ -919,191 +376,20 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildActiveFilterBanner() {
-    final activeLabels = <String>[];
-    if (_selectedGenre != 'All') activeLabels.add('Genre: $_selectedGenre');
-    if (_selectedCountry != 'All') activeLabels.add('Negara: $_selectedCountry');
-    if (_selectedYear != 'All') activeLabels.add('Tahun: $_selectedYear');
-    if (_searchQuery.trim().isNotEmpty) {
-      activeLabels.add('Cari: "${_searchQuery.trim()}"');
-    }
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: BoxDecoration(
-          color: kCard,
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Row(
-          children: [
-            const Icon(Icons.filter_alt_outlined, size: 16, color: kInk),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                activeLabels.join('  •  '),
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: kInk,
-                ),
-              ),
-            ),
-            GestureDetector(
-              onTap: _resetFilters,
-              child: const Text(
-                'Reset',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: Colors.redAccent,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildCatalogSection({
-    required String title,
-    required List<Book> books,
-    required bool isFiltered,
-  }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                title,
-                style: const TextStyle(
-                  fontFamily: kSerif,
-                  fontSize: 20,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              if (_isLoadingBooks)
-                const SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 10),
-        if (_errorMessage != null)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: kCard,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Row(
-                children: [
-                  const Icon(Icons.wifi_off, color: kMuted, size: 20),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      _errorMessage!,
-                      style: const TextStyle(fontSize: 12, color: kMuted),
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: _fetchBooks,
-                    child: const Text('Coba Lagi'),
-                  ),
-                ],
-              ),
-            ),
-          )
-        else if (!_isLoadingBooks && books.isEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-            child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: kCard,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Column(
-                children: [
-                  const Icon(Icons.menu_book_outlined, size: 36, color: kMuted),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'Tidak ada buku yang cocok dengan filter ini.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontFamily: kSerif,
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  const Text(
-                    'Coba ubah kombinasi genre, negara, atau tahun terbit.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 12, color: kMuted),
-                  ),
-                  if (isFiltered) ...[
-                    const SizedBox(height: 12),
-                    OutlinedButton(
-                      onPressed: _resetFilters,
-                      child: const Text('Tampilkan Semua Buku'),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          )
-        else
-          for (final b in books)
-            _TrendingTile(
-              book: b,
-              onAddToLibrary: () => _addBookToLibrary(b),
-            ),
-      ],
-    );
-  }
-
   Widget _buildChips() {
-    final quickGenres = _genres.take(4).toList();
-    final hasExtraFilter =
-        _selectedCountry != 'All' ||
-        _selectedYear != 'All' ||
-        !quickGenres.contains(_selectedGenre);
-
     return SizedBox(
       height: 34,
       child: ListView(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 16),
         children: [
-          for (final genre in quickGenres)
+          for (int i = 0; i < _chips.length; i++)
             Padding(
               padding: const EdgeInsets.only(right: 6),
               child: ChoiceChip(
-                label: Text(genre),
-                selected: genre == 'All'
-                    ? !_hasActiveFilter
-                    : _selectedGenre == genre,
-                onSelected: (_) {
-                  if (genre == 'All') {
-                    _resetFilters();
-                  } else {
-                    setState(() => _selectedGenre = genre);
-                    _fetchBooks();
-                  }
-                },
+                label: Text(_chips[i]),
+                selected: _chip == i,
+                onSelected: (_) => setState(() => _chip = i),
                 showCheckmark: false,
                 selectedColor: kInk,
                 backgroundColor: kChip,
@@ -1115,32 +401,18 @@ class _HomeScreenState extends State<HomeScreen> {
                 labelStyle: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
-                  color: (genre == 'All'
-                          ? !_hasActiveFilter
-                          : _selectedGenre == genre)
-                      ? Colors.white
-                      : kInk,
+                  color: _chip == i ? Colors.white : kInk,
                 ),
               ),
             ),
           ActionChip(
-            avatar: Icon(
-              Icons.tune,
-              size: 14,
-              color: hasExtraFilter ? Colors.white : kMuted,
+            avatar: const Icon(Icons.tune, size: 14, color: kMuted),
+            label: const Text(
+              'More',
+              style: TextStyle(color: kMuted, fontSize: 12),
             ),
-            label: Text(
-              _activeAdvancedFilterCount > 0
-                  ? 'More ($_activeAdvancedFilterCount)'
-                  : 'More',
-              style: TextStyle(
-                color: hasExtraFilter ? Colors.white : kMuted,
-                fontSize: 12,
-                fontWeight: hasExtraFilter ? FontWeight.w600 : FontWeight.w500,
-              ),
-            ),
-            onPressed: _showAdvancedFilterSheet,
-            backgroundColor: hasExtraFilter ? kInk : kChip,
+            onPressed: () {},
+            backgroundColor: kChip,
             side: BorderSide.none,
             shape: const StadiumBorder(),
             visualDensity: VisualDensity.compact,
@@ -1168,16 +440,144 @@ class _HomeScreenState extends State<HomeScreen> {
 
 // ───────────────────────── Header & Search ─────────────────────────
 
-typedef _Header = TaleMarkHeader;
+class _Header extends StatelessWidget {
+  const _Header();
 
-void _showHomeNotifications(BuildContext context) =>
-    showTaleMarkNotifications(context);
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
+      child: Row(
+        children: [
+          Image.asset(
+            'assets/images/logo_talemark.png',
+            height: 36,
+            width: 36,
+            fit: BoxFit.contain,
+          ),
+          const SizedBox(width: 8),
+          const Text(
+            'TaleMark',
+            style: TextStyle(
+              fontFamily: kSerif,
+              fontSize: 20,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const Spacer(),
+          Stack(
+            children: [
+              IconButton(
+                onPressed: () {
+                  _showHomeNotifications(context);
+                },
+                icon: const Icon(
+                  Icons.notifications_none,
+                  size: 24,
+                  color: kMuted,
+                ),
+              ),
+              Positioned(
+                right: 10,
+                top: 8,
+                child: Container(
+                  width: 7,
+                  height: 7,
+                  decoration: const BoxDecoration(
+                    color: kInk,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  static void _showHomeNotifications(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Notifikasi',
+                style: TextStyle(
+                  fontFamily: kSerif,
+                  fontSize: 22,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 16),
+              _notifItem(Icons.auto_stories, 'Buku baru ditambahkan ke library', '5 menit lalu'),
+              _notifItem(Icons.timer, 'Sesi membaca selesai: 45 menit', '1 jam lalu'),
+              _notifItem(Icons.star_border, 'Rekomendasi baru berdasarkan bacaanmu', '3 jam lalu'),
+              const SizedBox(height: 8),
+              Center(
+                child: TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text(
+                    'Tutup',
+                    style: TextStyle(color: kMuted, fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  static Widget _notifItem(IconData icon, String text, String time) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Row(
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: kChip,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(icon, size: 20, color: kInk),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  text,
+                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+                ),
+                Text(
+                  time,
+                  style: const TextStyle(fontSize: 12, color: kMuted),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 class _SearchBar extends StatelessWidget {
   final VoidCallback? onScan;
-  final ValueChanged<String>? onSubmitted;
-  final TextEditingController? controller;
-  const _SearchBar({this.onScan, this.onSubmitted, this.controller});
+  const _SearchBar({this.onScan});
 
   @override
   Widget build(BuildContext context) {
@@ -1201,19 +601,13 @@ class _SearchBar extends StatelessWidget {
             const SizedBox(width: 10),
             const Icon(Icons.search, color: kMuted, size: 20),
             const SizedBox(width: 8),
-            Expanded(
+            const Expanded(
               child: TextField(
-                controller: controller,
-                style: const TextStyle(fontSize: 13),
-                textInputAction: TextInputAction.search,
-                onSubmitted: onSubmitted,
-                decoration: const InputDecoration(
+                style: TextStyle(fontSize: 13),
+                decoration: InputDecoration(
                   hintText: 'Search books, authors, ISBN, genres…',
                   hintStyle: TextStyle(color: kMuted, fontSize: 13),
-                  filled: false,
                   border: InputBorder.none,
-                  enabledBorder: InputBorder.none,
-                  focusedBorder: InputBorder.none,
                   isDense: true,
                   contentPadding: EdgeInsets.zero,
                 ),
@@ -1408,7 +802,7 @@ class _CoverPlaceholder extends StatelessWidget {
       width: width,
       height: height,
       decoration: BoxDecoration(
-        color: kChip,
+        color: Colors.white,
         borderRadius: BorderRadius.circular(6),
         boxShadow: const [
           BoxShadow(
@@ -1418,50 +812,6 @@ class _CoverPlaceholder extends StatelessWidget {
           ),
         ],
       ),
-      child: const Icon(Icons.menu_book_outlined, color: kMuted, size: 22),
-    );
-  }
-}
-
-class _CoverImage extends StatelessWidget {
-  final String? asset;
-  final String? imageUrl;
-  final double width, height;
-
-  const _CoverImage({
-    this.asset,
-    this.imageUrl,
-    required this.width,
-    required this.height,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    if (imageUrl != null && imageUrl!.isNotEmpty) {
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(6),
-        child: Image.network(
-          imageUrl!,
-          width: width,
-          height: height,
-          fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) =>
-              _CoverPlaceholder(width: width, height: height),
-        ),
-      );
-    }
-
-    if (asset == null) {
-      return _CoverPlaceholder(width: width, height: height);
-    }
-
-    return Image.asset(
-      asset!,
-      width: width,
-      height: height,
-      fit: BoxFit.cover,
-      errorBuilder: (_, _, _) =>
-          _CoverPlaceholder(width: width, height: height),
     );
   }
 }
@@ -1484,6 +834,7 @@ class _FeaturedCard extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // Cover
             Stack(
               children: [
                 Container(
@@ -1624,63 +975,56 @@ class _AffinityCard extends StatelessWidget {
     return SizedBox(
       width: 140,
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(10),
-            child: Container(
-              height: 165,
-              width: double.infinity,
+          Container(
+            height: 165,
+            decoration: BoxDecoration(
               color: kCard,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  _CoverImage(
-                    asset: book.coverAsset,
-                    imageUrl: book.coverUrl,
-                    width: double.infinity,
-                    height: double.infinity,
-                  ),
-                  Positioned(
-                    right: 6,
-                    top: 6,
-                    child: Material(
-                      color: Colors.white,
-                      shape: const CircleBorder(),
-                      elevation: 1.5,
-                      child: InkWell(
-                        customBorder: const CircleBorder(),
-                        onTap: () {},
-                        child: const Padding(
-                          padding: EdgeInsets.all(5),
-                          child: Icon(Icons.add, size: 16),
-                        ),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Stack(
+              children: [
+                Positioned(
+                  right: 6,
+                  top: 6,
+                  child: Material(
+                    color: Colors.white,
+                    shape: const CircleBorder(),
+                    elevation: 1.5,
+                    child: InkWell(
+                      customBorder: const CircleBorder(),
+                      onTap: () {},
+                      child: const Padding(
+                        padding: EdgeInsets.all(5),
+                        child: Icon(Icons.add, size: 16),
                       ),
                     ),
                   ),
-                  Positioned(
-                    left: 6,
-                    bottom: 6,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: kInk,
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: Text(
-                        '${book.match}% match',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w600,
-                          fontSize: 10,
-                        ),
+                ),
+                Positioned(
+                  left: 6,
+                  bottom: 6,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: kInk,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: Text(
+                      '${book.match}% match',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 10,
                       ),
                     ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 6),
@@ -1723,15 +1067,10 @@ class _AffinityCard extends StatelessWidget {
 
 class _TrendingTile extends StatelessWidget {
   final Book book;
-  final VoidCallback? onAddToLibrary;
-  const _TrendingTile({required this.book, this.onAddToLibrary});
+  const _TrendingTile({required this.book});
 
   @override
   Widget build(BuildContext context) {
-    final detail = book.pages != null && book.pages! > 0
-        ? '${book.pages} pages'
-        : book.year ?? '-';
-
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
       child: Container(
@@ -1743,12 +1082,7 @@ class _TrendingTile extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _CoverImage(
-              asset: book.coverAsset,
-              imageUrl: book.coverUrl,
-              width: 70,
-              height: 105,
-            ),
+            const _CoverPlaceholder(width: 70, height: 105),
             const SizedBox(width: 12),
             Expanded(
               child: SizedBox(
@@ -1760,7 +1094,7 @@ class _TrendingTile extends StatelessWidget {
                       children: [
                         Expanded(
                           child: Text(
-                            book.genre.toUpperCase(),
+                            book.genre,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               color: kMuted,
@@ -1770,20 +1104,11 @@ class _TrendingTile extends StatelessWidget {
                             ),
                           ),
                         ),
-                        Icon(
-                          book.rating > 0
-                              ? Icons.star_rounded
-                              : Icons.star_border_rounded,
-                          size: 14,
-                          color: book.rating > 0 ? Colors.amber : kMuted,
-                        ),
+                        const Icon(Icons.star_border, size: 14),
                         const SizedBox(width: 2),
                         Text(
-                          book.rating.toStringAsFixed(1),
-                          style: const TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                          ),
+                          '${book.rating}',
+                          style: const TextStyle(fontSize: 11),
                         ),
                       ],
                     ),
@@ -1801,24 +1126,11 @@ class _TrendingTile extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '${book.author} · $detail',
+                      '${book.author} · ${book.pages} pages',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(color: kMuted, fontSize: 11),
                     ),
-                    if (book.synopsis != null && book.synopsis!.trim().isNotEmpty) ...[
-                      const SizedBox(height: 3),
-                      Text(
-                        book.synopsis!.trim(),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: kMuted,
-                          fontSize: 11,
-                          fontStyle: FontStyle.italic,
-                        ),
-                      ),
-                    ],
                     const Spacer(),
                     Row(
                       children: [
@@ -1837,7 +1149,7 @@ class _TrendingTile extends StatelessWidget {
                         SizedBox(
                           height: 30,
                           child: FilledButton.tonalIcon(
-                            onPressed: onAddToLibrary,
+                            onPressed: () {},
                             icon: const Icon(
                               Icons.bookmark_add_outlined,
                               size: 14,

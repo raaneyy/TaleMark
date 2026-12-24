@@ -1,9 +1,7 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'library_screen.dart';
-import 'services/book_service.dart';
-import 'widgets/add_quote_dialog.dart';
 
 // ─────────────────────── Konstanta desain ───────────────────────
 const _kBg = Color(0xFFFAFAF8);
@@ -16,12 +14,7 @@ const _kInset = Color(0xFFF4F4F2);
 const _kSerif = 'Newsreader';
 const _kSans = 'Inter';
 
-const _kStatusLabels = ['Want to Read', 'Currently Reading', 'Read'];
-const _kStoredStatuses = [
-  'Akan Dibaca (TBR)',
-  'Sedang Dibaca',
-  'Sudah Selesai',
-];
+const _kStatusLabels = ['Want to Read', 'Reading', 'Finished'];
 
 /// Hanya untuk preview layar ini secara terpisah.
 /// Aplikasi sebenarnya tetap dijalankan dari main.dart.
@@ -45,8 +38,7 @@ void main() {
           totalPages: 320,
           currentPage: 77,
           rating: 4.6,
-          description:
-              'Novel tentang persahabatan, harapan, dan kenangan masa lalu. Lail berusaha mengatasi trauma masa lalu dan kerinduan mendalam pada sahabatnya, Esok. Di tengah dunia yang terus berubah, ia belajar menerima apa yang telah hilang.',
+          description: 'Novel tentang persahabatan, harapan, dan kenangan masa lalu. Lail berusaha mengatasi trauma masa lalu dan kerinduan mendalam pada sahabatnya, Esok. Di tengah dunia yang terus berubah, ia belajar menerima apa yang telah hilang.',
           quotes: const [
             BookQuote(
               label: 'ENDING',
@@ -74,12 +66,12 @@ BoxDecoration _cardDecoration() => BoxDecoration(
 // ─────────────────────── Book Detail Screen ───────────────────────
 class BookDetailScreen extends StatefulWidget {
   final BookModel book;
-  final ValueChanged<bool>? onFavoriteChanged;
+  final ValueChanged<bool>? onFavoriteChanged; // DIPERBAIKI: parameter baru
 
   const BookDetailScreen({
     super.key,
     required this.book,
-    this.onFavoriteChanged,
+    this.onFavoriteChanged, // DIPERBAIKI: parameter baru
   });
 
   @override
@@ -87,354 +79,95 @@ class BookDetailScreen extends StatefulWidget {
 }
 
 class _BookDetailScreenState extends State<BookDetailScreen> {
+  /// Asumsi kecepatan baca, dipakai untuk estimasi waktu.
+  static const double _minutesPerPage = 0.5;
+
   late int _status; // 0 = Want to Read, 1 = Reading, 2 = Finished
   late int _currentPage;
-  late int _totalPages;
   late final TextEditingController _pageCtrl;
   late final List<BookQuote> _quotes;
   bool _expanded = false;
   int _myScore = 0;
-  bool _isUpdatingStatus = false;
-  bool _isSavingProgress = false;
-  bool _isDeleting = false;
-
-  late bool _isFavorite;
-  bool _isTogglingFavorite = false;
-
-  final TextEditingController _reviewCtrl = TextEditingController();
-  bool _isSavingReview = false;
-  int? _myReviewId; // id ulasan milikku (null = belum pernah mengulas)
-  List<Map<String, dynamic>> _reviews = [];
 
   BookModel get book => widget.book;
-
-  double? _averageRating;
 
   @override
   void initState() {
     super.initState();
     final p = book.progress;
-    _status = switch (book.status?.trim().toLowerCase()) {
-      'currently reading' || 'reading' || 'sedang dibaca' => 1,
-      'read' || 'finished' || 'sudah selesai' => 2,
-      'want to read' || 'akan dibaca (tbr)' => 0,
-      _ => p >= 1.0 ? 2 : (p > 0 ? 1 : 0),
-    };
-    _totalPages = book.totalPages < 0 ? 0 : book.totalPages;
-    _currentPage = _totalPages > 0
-        ? book.currentPage.clamp(0, _totalPages).toInt()
-        : (book.currentPage < 0 ? 0 : book.currentPage);
+    _status = p >= 1.0 ? 2 : (p > 0 ? 1 : 0);
+    _currentPage = book.currentPage.clamp(0, book.totalPages).toInt();
     _pageCtrl = TextEditingController(text: '$_currentPage');
     _quotes = List<BookQuote>.of(book.quotes);
-    _isFavorite = book.isFavorite;
-    if (book.rating > 0) {
-      _myScore = book.rating.round().clamp(1, 5);
-      _averageRating = book.rating;
-    }
-    _loadReviews();
-    if (_totalPages == 0) {
-      _loadOpenLibraryPages();
-    }
-  }
-
-  Future<void> _loadOpenLibraryPages() async {
-    final pages = await BookService.fetchTotalPagesFromOpenLibrary(
-      title: book.title,
-      author: book.author,
-    );
-    if (!mounted || pages == null || pages <= 0) return;
-
-    final adjustedPage = _currentPage > pages ? pages : _currentPage;
-    setState(() {
-      _totalPages = pages;
-      _currentPage = adjustedPage;
-      _pageCtrl.text = '$adjustedPage';
-    });
-
-    if (book.libraryId != null) {
-      await BookService.updateLibraryReadingState(
-        id: book.libraryId!,
-        totalPages: pages,
-        currentPage: adjustedPage,
-      );
-    }
   }
 
   @override
   void dispose() {
     _pageCtrl.dispose();
-    _reviewCtrl.dispose();
     super.dispose();
   }
 
   // ── Helper hitung ──
   int get _percent =>
-      _totalPages == 0 ? 0 : (_currentPage / _totalPages * 100).round();
+      book.totalPages == 0 ? 0 : (_currentPage / book.totalPages * 100).round();
 
-  double get _progressValue => _totalPages == 0
+  double get _progressValue => book.totalPages == 0
       ? 0.0
-      : (_currentPage / _totalPages).clamp(0.0, 1.0).toDouble();
+      : (_currentPage / book.totalPages).clamp(0.0, 1.0).toDouble();
+
+  String get _timeLeft {
+    final mins = ((book.totalPages - _currentPage) * _minutesPerPage).round();
+    if (mins <= 0) return 'Finished';
+    final h = mins ~/ 60;
+    final m = mins % 60;
+    if (h == 0) return '$m mins';
+    if (m == 0) return '$h hr';
+    return '$h hr $m mins';
+  }
+
+  String get _totalHours {
+    final h = (book.totalPages * _minutesPerPage / 60 * 2).round() / 2;
+    return h == h.roundToDouble() ? h.toInt().toString() : h.toStringAsFixed(1);
+  }
 
   String _fmtNumber(int n) => n.toString().replaceAllMapped(
     RegExp(r'\B(?=(\d{3})+(?!\d))'),
     (m) => ',',
   );
 
-  // ── Aksi Favorit (F010) ──
-  Future<void> _toggleFavorite() async {
-    if (_isTogglingFavorite) return;
-
-    if (book.idBuku == null) {
-      setState(() => _isFavorite = !_isFavorite);
-      widget.onFavoriteChanged?.call(_isFavorite);
-      _snack(
-        _isFavorite
-            ? 'Ditandai sebagai favorit'
-            : 'Dihapus dari favorit',
-      );
-      return;
-    }
-
-    setState(() => _isTogglingFavorite = true);
-
-    final res = await BookService.toggleFavorite(book.idBuku!);
-    if (!mounted) return;
-
-    setState(() => _isTogglingFavorite = false);
-
-    if (res['success'] == true) {
-      final newState = res['is_favorite'] == true;
-      setState(() => _isFavorite = newState);
-      widget.onFavoriteChanged?.call(newState);
-      _snack(res['message']?.toString() ?? 'Status favorit diperbarui.');
-    } else {
-      _snack(res['message']?.toString() ?? 'Gagal memperbarui favorit.');
-    }
-  }
-
-  // ── Ulasan & Penilaian (F015) ──
-  Future<void> _loadReviews() async {
-    if (book.idBuku == null) return;
-    final res = await BookService.getReviews(book.idBuku!);
-    if (!mounted || res['success'] != true) return;
-
-    final mine = res['my_review'];
-    final avg = double.tryParse('${res['average_rating'] ?? ''}');
-    setState(() {
-      if (avg != null && avg > 0) {
-        _averageRating = avg;
-      }
-      _reviews = List<Map<String, dynamic>>.from(res['data'] as List);
-      if (mine != null) {
-        _myReviewId = mine['id_review'] as int;
-        _myScore = mine['rating'] as int;
-        _reviewCtrl.text = (mine['review'] ?? '').toString();
-      } else {
-        _myReviewId = null;
-      }
-    });
-  }
-
-  Future<void> _submitReview() async {
-    if (_isSavingReview) return;
-    if (_myScore == 0) {
-      _snack('Pilih rating bintang dulu ya.');
-      return;
-    }
-    if (book.idBuku == null && book.libraryId == null) {
-      _snack('Mode pratinjau: ulasan tidak disimpan.');
-      return;
-    }
-
-    setState(() => _isSavingReview = true);
-
-    bool ok = false;
-    String message = 'Rating berhasil disimpan.';
-
-    if (book.libraryId != null) {
-      final libRes = await BookService.updateLibraryReadingState(
-        id: book.libraryId!,
-        rating: _myScore.toDouble(),
-      );
-      ok = libRes['success'] == true;
-      if (!ok) {
-        message = libRes['message']?.toString() ?? 'Gagal menyimpan rating.';
-      }
-    }
-
-    if (book.idBuku != null) {
-      final res = await BookService.saveReview(
-        idBuku: book.idBuku!,
-        rating: _myScore,
-        review: _reviewCtrl.text.trim(),
-      );
-      ok = res['success'] == true || ok;
-      message = res['message']?.toString() ?? message;
-    }
-
-    if (!mounted) return;
-    setState(() {
-      _isSavingReview = false;
-      if (ok && book.idBuku == null) {
-        _averageRating = _myScore.toDouble();
-      }
-    });
-
-    _snack(message);
-    if (ok) {
-      FocusScope.of(context).unfocus();
-      if (book.idBuku != null) {
-        _loadReviews(); // muat ulang daftar ulasan
-      }
-    }
-  }
-
-  Future<void> _setLibraryRating(int score) async {
-    final nextScore = _myScore == score ? 0 : score;
-    setState(() => _myScore = nextScore);
-
-    if (book.libraryId == null) return;
-
-    final res = await BookService.updateLibraryReadingState(
-      id: book.libraryId!,
-      rating: nextScore.toDouble(),
-    );
-    if (!mounted) return;
-
-    if (res['success'] == true) {
-      setState(() {
-        if (book.idBuku == null) {
-          _averageRating = nextScore > 0 ? nextScore.toDouble() : 0.0;
-        }
-      });
-      _snack(nextScore > 0
-          ? 'Rating $nextScore bintang disimpan.'
-          : 'Rating dihapus.');
-    } else {
-      _snack(res['message']?.toString() ?? 'Gagal menyimpan rating.');
-    }
-  }
-
-  Future<void> _deleteReview() async {
-    if (_myReviewId == null) return;
-    final res = await BookService.deleteReview(_myReviewId!);
-    if (!mounted) return;
-
-    _snack(res['message']?.toString() ?? 'Selesai.');
-    if (res['success'] == true) {
-      setState(() {
-        _myScore = 0;
-        _reviewCtrl.clear();
-      });
-      _loadReviews();
-    }
-  }
-
   // ── Aksi ──
-  Future<void> _updateStatus(int status) async {
-    if (_isUpdatingStatus || status == _status) return;
-
-    if (book.libraryId == null) {
-      setState(() => _status = status);
-      _snack('Status diperbarui dalam mode pratinjau.');
-      return;
-    }
-
-    setState(() => _isUpdatingStatus = true);
-    final result = await BookService.updateLibraryReadingState(
-      id: book.libraryId!,
-      status: _kStoredStatuses[status],
-    );
-    if (!mounted) return;
-
-    final updatedData = result['data'];
-    setState(() {
-      _isUpdatingStatus = false;
-      if (result['success'] == true) {
-        _status = status;
-        if (updatedData is Map && updatedData['current_page'] != null) {
-          final serverPage =
-              int.tryParse('${updatedData['current_page']}') ?? _currentPage;
-          _currentPage = serverPage;
-          _pageCtrl.text = '$serverPage';
-        }
-      }
-    });
-    _snack(
-      result['message']?.toString() ??
-          (result['success'] == true
-              ? 'Status buku diperbarui.'
-              : 'Gagal memperbarui status buku.'),
-    );
-  }
-
-  Future<void> _saveProgress() async {
-    if (_isSavingProgress) return;
+  void _saveProgress() {
     final v = int.tryParse(_pageCtrl.text.trim());
     if (v == null) {
       _snack('Masukkan nomor halaman yang valid');
       return;
     }
-
-    if (v < 0 || (_totalPages > 0 && v > _totalPages)) {
-      _snack('Masukkan halaman antara 0 dan $_totalPages.');
-      return;
-    }
-
-    if (book.libraryId == null) {
-      setState(() {
-        _currentPage = v;
-        _pageCtrl.text = '$v';
-      });
-      FocusScope.of(context).unfocus();
-      _snack('Progres diperbarui dalam mode pratinjau.');
-      return;
-    }
-
-    setState(() => _isSavingProgress = true);
-    final result = await BookService.updateLibraryReadingState(
-      id: book.libraryId!,
-      status: _kStoredStatuses[_status],
-      currentPage: v,
-    );
-    if (!mounted) return;
-
-    final updatedData = result['data'];
+    final page = v.clamp(0, book.totalPages).toInt();
     setState(() {
-      _isSavingProgress = false;
-      if (result['success'] == true) {
-        final serverPage = updatedData is Map && updatedData['current_page'] != null
-            ? (int.tryParse('${updatedData['current_page']}') ?? v)
-            : v;
-        _currentPage = serverPage;
-        _pageCtrl.text = '$serverPage';
-      }
+      _currentPage = page;
+      _pageCtrl.text = '$page';
     });
-    if (result['success'] == true) FocusScope.of(context).unfocus();
-    _snack(
-      result['message']?.toString() ??
-          (result['success'] == true
-              ? 'Progres tersimpan: halaman $_currentPage dari $_totalPages.'
-              : 'Gagal menyimpan progres membaca.'),
-    );
+    FocusScope.of(context).unfocus();
+    _snack('Progres tersimpan: halaman $page dari ${book.totalPages}');
   }
 
-  Future<void> _editTotalPages() async {
-    final ctrl = TextEditingController(
-      text: _totalPages > 0 ? '$_totalPages' : '',
-    );
-    final newTotal = await showDialog<int>(
+  Future<void> _addQuote() async {
+    final ctrl = TextEditingController();
+    final text = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Total Halaman Buku'),
+        title: const Text(
+          'New Quote',
+          style: TextStyle(fontFamily: _kSerif, fontSize: 19),
+        ),
         content: TextField(
           controller: ctrl,
           autofocus: true,
-          keyboardType: TextInputType.number,
-          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+          minLines: 3,
+          maxLines: 6,
+          style: const TextStyle(fontSize: 14),
           decoration: const InputDecoration(
-            hintText: 'Contoh: 320',
-            suffixText: 'Hlm',
+            hintText: 'Tulis kutipan dari buku ini...',
           ),
         ),
         actions: [
@@ -442,111 +175,17 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
             onPressed: () => Navigator.pop(ctx),
             child: const Text('Batal'),
           ),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: _kInk),
-            onPressed: () {
-              final val = int.tryParse(ctrl.text.trim());
-              if (val != null && val > 0 && val <= 5000) {
-                Navigator.pop(ctx, val);
-              }
-            },
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
             child: const Text('Simpan'),
           ),
         ],
       ),
     );
     ctrl.dispose();
-
-    if (newTotal == null || !mounted) return;
-
-    final adjustedPage = _currentPage > newTotal ? newTotal : _currentPage;
-    if (book.libraryId == null) {
-      setState(() {
-        _totalPages = newTotal;
-        _currentPage = adjustedPage;
-        _pageCtrl.text = '$adjustedPage';
-      });
-      return;
-    }
-
-    final result = await BookService.updateLibraryReadingState(
-      id: book.libraryId!,
-      totalPages: newTotal,
-      currentPage: adjustedPage,
-    );
-    if (!mounted) return;
-
-    if (result['success'] == true) {
-      setState(() {
-        _totalPages = newTotal;
-        _currentPage = adjustedPage;
-        _pageCtrl.text = '$adjustedPage';
-      });
-      _snack('Total halaman diperbarui: $_totalPages halaman.');
-    } else {
-      _snack(result['message']?.toString() ?? 'Gagal memperbarui total halaman.');
-    }
-  }
-
-  Future<void> _confirmDeleteBook() async {
-    if (_isDeleting || book.libraryId == null) return;
-
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Hapus dari Library?'),
-        content: Text(
-          'Buku "${book.title}" akan dihapus dari perpustakaanmu.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: Colors.red.shade700,
-              foregroundColor: Colors.white,
-            ),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Hapus'),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed != true || !mounted) return;
-
-    setState(() => _isDeleting = true);
-    final res = await BookService.deleteLibraryBook(book.libraryId!);
-    if (!mounted) return;
-
-    setState(() => _isDeleting = false);
-    if (res['success'] == true) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(
-              res['message']?.toString() ??
-                  '"${book.title}" dihapus dari Library.',
-            ),
-          ),
-        );
-      Navigator.of(context).pop(true);
-    } else {
-      _snack(
-        res['message']?.toString() ?? 'Gagal menghapus buku dari library.',
-      );
-    }
-  }
-
-  Future<void> _addQuote() async {
-    final text = await showAddQuoteDialog(context);
-    if (text == null || text.trim().isEmpty || !mounted) return;
+    if (text == null || text.isEmpty || !mounted) return;
     setState(
-      () =>
-          _quotes.add(BookQuote(label: 'PAGE $_currentPage', text: text.trim())),
+      () => _quotes.add(BookQuote(label: 'PAGE $_currentPage', text: text)),
     );
   }
 
@@ -559,144 +198,81 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
   // ─────────────────────── BUILD ───────────────────────
   @override
   Widget build(BuildContext context) {
-    return PopScope(
-      canPop: !_isSavingProgress && !_isDeleting,
-      child: Scaffold(
-        backgroundColor: _kBg,
-        body: SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _buildTopBar(),
-                const SizedBox(height: 4),
-                _buildCover(),
-                const SizedBox(height: 22),
-                _buildTitleBlock(),
-                const SizedBox(height: 16),
-                _buildRatingPill(),
-                const SizedBox(height: 20),
-                _buildStatusTabs(),
-                if (_status == 1) ...[
-                  const SizedBox(height: 12),
-                  _buildProgressCard(),
-                ],
-                const SizedBox(height: 16),
-                _buildOverview(),
-                const SizedBox(height: 16),
-                _buildVerdict(),
-                const SizedBox(height: 16),
-                _buildReviewList(),
-                const SizedBox(height: 24),
-                _buildMarginaliaHeader(),
-                const SizedBox(height: 10),
-                ..._buildQuoteCards(),
+    return Scaffold(
+      backgroundColor: _kBg,
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _buildTopBar(),
+              const SizedBox(height: 4),
+              _buildCover(),
+              const SizedBox(height: 22),
+              _buildTitleBlock(),
+              const SizedBox(height: 16),
+              _buildRatingPill(),
+              const SizedBox(height: 20),
+              _buildStatusTabs(),
+              if (_status == 1) ...[
+                const SizedBox(height: 12),
+                _buildProgressCard(),
               ],
-            ),
+              const SizedBox(height: 16),
+              _buildOverview(),
+              const SizedBox(height: 16),
+              _buildVerdict(),
+              const SizedBox(height: 24),
+              _buildMarginaliaHeader(),
+              const SizedBox(height: 10),
+              ..._buildQuoteCards(),
+            ],
           ),
         ),
       ),
     );
   }
 
-  // ── Tombol kembali & tombol favorit ──
+  // ── Tombol kembali ──
   Widget _buildTopBar() {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        IconButton(
-          onPressed: (_isSavingProgress || _isDeleting)
-              ? null
-              : () => Navigator.of(context).maybePop(),
-          icon: const Icon(Icons.arrow_back_rounded, color: _kInk, size: 22),
-        ),
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (book.libraryId != null) ...[
-              IconButton(
-                onPressed: _isDeleting ? null : _confirmDeleteBook,
-                tooltip: 'Hapus dari Library',
-                style: IconButton.styleFrom(
-                  backgroundColor: _kTrack,
-                  minimumSize: const Size(34, 34),
-                  padding: const EdgeInsets.all(7),
-                ),
-                icon: _isDeleting
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.red,
-                        ),
-                      )
-                    : Icon(
-                        Icons.delete_outline_rounded,
-                        size: 18,
-                        color: Colors.red.shade700,
-                      ),
-              ),
-              const SizedBox(width: 8),
-            ],
-            GestureDetector(
-              onTap: _isTogglingFavorite ? null : _toggleFavorite,
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 180),
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                decoration: BoxDecoration(
-                  color: _isFavorite ? _kInk : _kTrack,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (_isTogglingFavorite)
-                      SizedBox(
-                        width: 14,
-                        height: 14,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: _isFavorite ? Colors.white : _kInk,
-                        ),
-                      )
-                    else
-                      Icon(
-                        _isFavorite
-                            ? Icons.star_rounded
-                            : Icons.star_border_rounded,
-                        size: 17,
-                        color: _isFavorite ? Colors.amber : _kInk,
-                      ),
-                    const SizedBox(width: 6),
-                    Text(
-                      _isFavorite ? 'Favorited' : 'Favorite',
-                      style: TextStyle(
-                        fontFamily: _kSans,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: _isFavorite ? Colors.white : _kInk,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ],
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: IconButton(
+        onPressed: () => Navigator.of(context).maybePop(),
+        icon: const Icon(Icons.arrow_back_rounded, color: _kInk, size: 22),
+      ),
     );
   }
 
   // ── Cover ──
   Widget _buildCover() {
-        final Widget coverWidget = BookCoverWidget(
-      book: book,
-      radius: 6,
-      titleSize: 20,
-      compact: true,
+    final fallback = DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [book.coverTopColor, book.coverBottomColor],
+        ),
+      ),
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Text(
+            book.title.toUpperCase(),
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 20,
+              fontWeight: FontWeight.w900,
+              letterSpacing: 1.5,
+              height: 1.1,
+            ),
+          ),
+        ),
+      ),
     );
+
     return Center(
       child: Container(
         width: 150,
@@ -715,7 +291,15 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
           borderRadius: BorderRadius.circular(6),
           child: Stack(
             children: [
-              Positioned.fill(child: coverWidget),
+              Positioned.fill(
+                child: book.coverAsset == null
+                    ? fallback
+                    : Image.asset(
+                        book.coverAsset!,
+                        fit: BoxFit.cover,
+                        errorBuilder: (ctx, err, stack) => fallback,
+                      ),
+              ),
               Positioned(
                 left: 8,
                 bottom: 8,
@@ -795,7 +379,8 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
     final parts = <String>[
       if (book.year != null) '${book.year}',
       if (book.format != null) book.format!,
-      '$_totalPages pages',
+      '${book.totalPages} pages',
+      '~$_totalHours hrs',
     ];
 
     final spans = <InlineSpan>[];
@@ -822,9 +407,6 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
 
   // ── Pil rating ──
   Widget _buildRatingPill() {
-    final displayRating = (_averageRating != null && _averageRating! > 0)
-        ? _averageRating!
-        : book.rating;
     return Center(
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
@@ -842,10 +424,10 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            _stars(displayRating),
+            _stars(book.rating),
             const SizedBox(width: 8),
             Text(
-              displayRating.toStringAsFixed(1),
+              book.rating.toStringAsFixed(1),
               style: const TextStyle(
                 fontFamily: _kSans,
                 fontSize: 13,
@@ -904,7 +486,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
             Expanded(
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
-                onTap: _isUpdatingStatus ? null : () => _updateStatus(i),
+                onTap: () => setState(() => _status = i),
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 180),
                   padding: const EdgeInsets.symmetric(vertical: 11),
@@ -916,17 +498,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      if (_isUpdatingStatus && _status == i) ...[
-                        const SizedBox(
-                          width: 12,
-                          height: 12,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 1.5,
-                            color: Colors.white,
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                      ] else if (_status == i && i == 1) ...[
+                      if (_status == i && i == 1) ...[
                         Container(
                           width: 6,
                           height: 6,
@@ -987,7 +559,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
               ),
               const SizedBox(width: 8),
               Text(
-                'p. $_currentPage of $_totalPages ($_percent%)',
+                'p. $_currentPage of ${book.totalPages} ($_percent%)',
                 style: const TextStyle(
                   fontFamily: _kSans,
                   fontSize: 11.5,
@@ -1005,6 +577,15 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
               minHeight: 5,
               backgroundColor: _kTrack,
               valueColor: const AlwaysStoppedAnimation<Color>(_kInk),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Estimated time left: $_timeLeft',
+            style: const TextStyle(
+              fontFamily: _kSans,
+              fontSize: 11.5,
+              color: _kMuted,
             ),
           ),
           const SizedBox(height: 12),
@@ -1030,48 +611,36 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                 const SizedBox(height: 2),
                 Row(
                   mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.baseline,
-                  textBaseline: TextBaseline.alphabetic,
                   children: [
-                    IntrinsicWidth(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(minWidth: 44),
-                        child: TextField(
-                          controller: _pageCtrl,
-                          keyboardType: TextInputType.number,
-                          textInputAction: TextInputAction.done,
-                          textAlign: TextAlign.right,
-                          inputFormatters: [
-                            FilteringTextInputFormatter.digitsOnly,
-                          ],
-                          onSubmitted: (_) => _saveProgress(),
-                          style: const TextStyle(
-                            fontFamily: _kSerif,
-                            fontSize: 26,
-                            fontWeight: FontWeight.w500,
-                            color: _kInk,
-                          ),
-                          decoration: const InputDecoration(
-                            filled: false,
-                            isDense: true,
-                            border: InputBorder.none,
-                            enabledBorder: InputBorder.none,
-                            focusedBorder: InputBorder.none,
-                            contentPadding: EdgeInsets.zero,
-                          ),
+                    SizedBox(
+                      width: 62,
+                      child: TextField(
+                        controller: _pageCtrl,
+                        keyboardType: TextInputType.number,
+                        textAlign: TextAlign.right,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                        ],
+                        style: const TextStyle(
+                          fontFamily: _kSerif,
+                          fontSize: 26,
+                          fontWeight: FontWeight.w500,
+                          color: _kInk,
+                        ),
+                        decoration: const InputDecoration(
+                          isDense: true,
+                          border: InputBorder.none,
+                          contentPadding: EdgeInsets.zero,
                         ),
                       ),
                     ),
-                    GestureDetector(
-                      onTap: _editTotalPages,
-                      child: Text(
-                        '/$_totalPages',
-                        style: TextStyle(
-                          fontFamily: _kSerif,
-                          fontSize: 26,
-                          fontWeight: FontWeight.w400,
-                          color: _totalPages > 0 ? _kBody : _kMuted,
-                        ),
+                    Text(
+                      '/${book.totalPages}',
+                      style: const TextStyle(
+                        fontFamily: _kSerif,
+                        fontSize: 26,
+                        fontWeight: FontWeight.w400,
+                        color: _kBody,
                       ),
                     ),
                   ],
@@ -1080,21 +649,13 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
             ),
           ),
           const SizedBox(height: 12),
+          // Tombol full-width; ikon + teks otomatis di tengah.
           SizedBox(
             width: double.infinity,
             height: 46,
             child: ElevatedButton.icon(
-              onPressed: _isSavingProgress ? null : _saveProgress,
-              icon: _isSavingProgress
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
-                      ),
-                    )
-                  : const Icon(Icons.bookmark_added_outlined, size: 18),
+              onPressed: _saveProgress,
+              icon: const Icon(Icons.bookmark_added_outlined, size: 18),
               label: const Text(
                 'Save reading progress',
                 textAlign: TextAlign.center,
@@ -1129,7 +690,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
-            'Sinopsis',
+            'Overview',
             style: TextStyle(
               fontFamily: _kSerif,
               fontSize: 19,
@@ -1194,7 +755,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
-            'Your Rating',
+            'PRIVATE LEDGER',
             style: TextStyle(
               fontFamily: _kSans,
               fontSize: 10.5,
@@ -1205,7 +766,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
           ),
           const SizedBox(height: 4),
           const Text(
-            'Give rating for this book',
+            'Your Critical Verdict',
             style: TextStyle(
               fontFamily: _kSerif,
               fontSize: 19,
@@ -1233,7 +794,8 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                 const Spacer(),
                 for (int i = 1; i <= 5; i++)
                   GestureDetector(
-                    onTap: () => _setLibraryRating(i),
+                    onTap: () =>
+                        setState(() => _myScore = _myScore == i ? 0 : i),
                     child: Padding(
                       padding: const EdgeInsets.only(left: 10),
                       child: Icon(
@@ -1248,109 +810,6 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
               ],
             ),
           ),
-
-          // ===== TAMBAHAN F015 =====
-          const SizedBox(height: 12),
-          TextField(
-            controller: _reviewCtrl,
-            maxLines: 4,
-            maxLength: 2000,
-            decoration: InputDecoration(
-              hintText: 'Tulis ulasanmu (opsional)...',
-              filled: true,
-              fillColor: _kInset,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide.none,
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton(
-              onPressed: _isSavingReview ? null : _submitReview,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: _kInk,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              child: Text(
-                _isSavingReview
-                    ? 'Menyimpan...'
-                    : (_myReviewId == null ? 'Kirim Ulasan' : 'Perbarui Ulasan'),
-              ),
-            ),
-          ),
-          if (_myReviewId != null)
-            Center(
-              child: TextButton(
-                onPressed: _deleteReview,
-                child: const Text('Hapus ulasanku'),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-
-    // ── Daftar ulasan pembaca lain (F015) ──
-  Widget _buildReviewList() {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
-      decoration: _cardDecoration(),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Ulasan Pembaca (${_reviews.length})',
-            style: const TextStyle(
-              fontFamily: _kSerif,
-              fontSize: 19,
-              fontWeight: FontWeight.w500,
-              color: _kInk,
-            ),
-          ),
-          const SizedBox(height: 12),
-          if (_reviews.isEmpty)
-            const Text(
-              'Belum ada ulasan. Jadilah yang pertama!',
-              style: TextStyle(fontFamily: _kSans, fontSize: 13, color: _kMuted),
-            ),
-          for (final r in _reviews)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    r['is_mine'] == true ? '${r['name']} (kamu)' : '${r['name']}',
-                    style: const TextStyle(
-                      fontFamily: _kSans,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: _kInk,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  _stars((r['rating'] as num).toDouble(), size: 14),
-                  if ((r['review'] as String).isNotEmpty) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      r['review'] as String,
-                      style: const TextStyle(
-                        fontFamily: _kSans,
-                        fontSize: 13,
-                        color: _kBody,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
         ],
       ),
     );
@@ -1365,7 +824,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
             TextSpan(
               children: [
                 const TextSpan(
-                  text: 'Your Quotes',
+                  text: 'Marginalia & Excerpts',
                   style: TextStyle(
                     fontFamily: _kSerif,
                     fontSize: 19,
@@ -1427,12 +886,24 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
     }
 
     return [
-      for (final q in _quotes)
+      for (int i = 0; i < _quotes.length; i++)
         Padding(
           padding: const EdgeInsets.only(bottom: 12),
           child: _QuoteCard(
-            quote: q,
-            onPost: () => _snack('not ready implemented'),
+            quote: _quotes[i],
+            onPost: () => _snack('Fitur posting belum tersedia'),
+            onToggleFavorite: () {
+              setState(() {
+                _quotes[i] = _quotes[i].copyWith(
+                  isFavorite: !_quotes[i].isFavorite,
+                );
+              });
+              _snack(
+                _quotes[i].isFavorite
+                    ? 'Kutipan ditandai sebagai favorit ⭐'
+                    : 'Kutipan dihapus dari favorit',
+              );
+            },
           ),
         ),
     ];
@@ -1443,8 +914,13 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
 class _QuoteCard extends StatelessWidget {
   final BookQuote quote;
   final VoidCallback onPost;
+  final VoidCallback? onToggleFavorite;
 
-  const _QuoteCard({required this.quote, required this.onPost});
+  const _QuoteCard({
+    required this.quote,
+    required this.onPost,
+    this.onToggleFavorite,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -1467,6 +943,17 @@ class _QuoteCard extends StatelessWidget {
                 ),
               ),
               const Spacer(),
+              GestureDetector(
+                onTap: onToggleFavorite,
+                child: Icon(
+                  quote.isFavorite
+                      ? Icons.star_rounded
+                      : Icons.star_border_rounded,
+                  size: 22,
+                  color: quote.isFavorite ? const Color(0xFFFFA726) : _kBody,
+                ),
+              ),
+              const SizedBox(width: 8),
               const Icon(
                 Icons.bookmark_added_outlined,
                 size: 20,

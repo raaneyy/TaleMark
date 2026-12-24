@@ -1,4 +1,6 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
+
+import 'app_theme.dart';
 import 'home.dart';
 import 'login_screen.dart';
 import 'services/auth_services.dart';
@@ -37,10 +39,9 @@ class _SplashScreenState extends State<SplashScreen>
       ),
     );
 
-
     _controller.forward();
 
-    // Navigate to home if already logged in, otherwise login after 2.8 seconds
+    // Ke Home jika sudah login, jika belum ke Login setelah 2,8 detik
     Future.delayed(const Duration(milliseconds: 2800), () async {
       if (!mounted) return;
       final loggedIn = await AuthService.isLoggedIn();
@@ -66,8 +67,9 @@ class _SplashScreenState extends State<SplashScreen>
 
   @override
   Widget build(BuildContext context) {
+    final p = AppTheme.of(context);
     return Scaffold(
-      backgroundColor: const Color(0xFFF9F9F7),
+      backgroundColor: p.bg,
       body: Center(
         child: AnimatedBuilder(
           animation: _controller,
@@ -79,6 +81,7 @@ class _SplashScreenState extends State<SplashScreen>
                 child: Image.asset(
                   'assets/images/logo_talemark.png',
                   width: 240,
+                  color: p.isDark ? p.ink : null,
                 ),
               ),
             );
@@ -105,33 +108,33 @@ class _TaleMarkLogoPainter extends CustomPainter {
     final double w = size.width;
     final double h = size.height;
 
-    // ── Horizontal top bar ──────────────────────────────────────────
+    // ── Horizontal top bar ──
     final double barY = h * 0.18;
     final double barLeft = w * 0.05;
     final double barRight = w * 0.95;
     canvas.drawLine(Offset(barLeft, barY), Offset(barRight, barY), paint);
 
-    // ── Left arch - mulai dari ~30% bar, melengkung kuat ke luar ──────
+    // ── Left arch ──
     final Path leftArch = Path()
       ..moveTo(w * 0.32, barY)
       ..cubicTo(
-        w * 0.02, h * 0.32, // ctrl1: tarik jauh ke kiri atas
-        w * 0.01, h * 0.68, // ctrl2: tetap jauh kiri bawah
-        w * 0.07, h * 0.98, // ujung bawah kiri
+        w * 0.02, h * 0.32,
+        w * 0.01, h * 0.68,
+        w * 0.07, h * 0.98,
       );
     canvas.drawPath(leftArch, paint);
 
-    // ── Right arch - mulai dari ~68% bar, melengkung kuat ke luar ─────
+    // ── Right arch ──
     final Path rightArch = Path()
       ..moveTo(w * 0.68, barY)
       ..cubicTo(
-        w * 0.98, h * 0.32, // ctrl1: tarik jauh ke kanan atas
-        w * 0.99, h * 0.68, // ctrl2: tetap jauh kanan bawah
-        w * 0.93, h * 0.98, // ujung bawah kanan
+        w * 0.98, h * 0.32,
+        w * 0.99, h * 0.68,
+        w * 0.93, h * 0.98,
       );
     canvas.drawPath(rightArch, paint);
 
-    // ── Center vertical stem ─────────────────────────────────────────
+    // ── Center vertical stem ──
     canvas.drawLine(
       Offset(w * 0.50, barY),
       Offset(w * 0.50, h * 0.98),

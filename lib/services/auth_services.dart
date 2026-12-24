@@ -9,10 +9,9 @@ import 'package:google_sign_in/google_sign_in.dart';
 
 class AuthService {
   // Ganti IP ini sesuai alamat IP host server backend Anda
-  //static const String baseUrl = 'http://10.0.2.2:8000/api';
+  // Untuk Android Emulator biasanya: http://10.0.2.2:8000/api
   // Untuk HP fisik / jaringan Wi-Fi lokal: http://192.168.1.6:8000/api atau http://10.177.231.149:8000/api
-  //static const String baseUrl = 'http://10.12.46.149:8000/api';
-  static const String baseUrl = 'http://192.168.1.5:8000/api';
+  static const String baseUrl = 'http://10.0.2.2:8000/api';
 
   static const FlutterSecureStorage _storage = FlutterSecureStorage();
 
@@ -209,85 +208,6 @@ class AuthService {
   static Future<bool> isLoggedIn() async {
     final token = await getToken();
     return token != null && token.isNotEmpty;
-  }
-
-  static Future<Map<String, dynamic>> _authorizedGet(
-    String endpoint, {
-    required String fallbackError,
-  }) async {
-    try {
-      final token = await getToken();
-      if (token == null || token.isEmpty) {
-        throw Exception('Sesi login tidak ditemukan. Silakan login kembali.');
-      }
-
-      final response = await http
-          .get(
-            Uri.parse('$baseUrl$endpoint'),
-            headers: {
-              'Accept': 'application/json',
-              'Authorization': 'Bearer $token',
-            },
-          )
-          .timeout(const Duration(seconds: 10));
-
-      Map<String, dynamic> data;
-      try {
-        final decoded = jsonDecode(response.body);
-        if (decoded is Map<String, dynamic>) {
-          data = decoded;
-        } else if (decoded is Map) {
-          data = Map<String, dynamic>.from(decoded);
-        } else {
-          throw const FormatException('Invalid JSON object');
-        }
-      } catch (_) {
-        throw Exception(
-          'Format respon tidak valid dari server (${response.statusCode}).',
-        );
-      }
-
-      if (response.statusCode == 200) {
-        return data;
-      }
-
-      final message =
-          data['message']?.toString() ??
-          '$fallbackError (${response.statusCode}).';
-      throw Exception(message);
-    } on SocketException {
-      throw Exception(
-        'Tidak dapat terhubung ke server ($baseUrl). Pastikan backend aktif dan URL IP sesuai.',
-      );
-    } on http.ClientException {
-      throw Exception('Gagal menghubungi server. Periksa koneksi jaringan Anda.');
-    } on TimeoutException {
-      throw Exception('Koneksi ke server waktu habis (timeout). Silakan coba lagi.');
-    }
-  }
-
-  /// Mengambil statistik baca pengguna dari backend
-  static Future<Map<String, dynamic>> getReadingStatistics() async {
-    return _authorizedGet(
-      '/reading-statistics',
-      fallbackError: 'Gagal memuat statistik',
-    );
-  }
-
-  /// Mengambil daftar buku favorit pengguna dari backend
-  static Future<List<Map<String, dynamic>>> getFavoriteBooks() async {
-    final data = await _authorizedGet(
-      '/library-books?is_favorite=1',
-      fallbackError: 'Gagal memuat buku favorit',
-    );
-    final rawList = data['data'];
-    if (rawList is List) {
-      return rawList
-          .whereType<Map>()
-          .map((item) => Map<String, dynamic>.from(item))
-          .toList();
-    }
-    return const [];
   }
 
   /// Logout dan hapus token dari storage lokal, Google session, & server
